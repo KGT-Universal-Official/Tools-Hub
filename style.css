@@ -3107,14 +3107,44 @@ a:hover {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 6px;
+  width: 100%;
+}
+
+.upload-device-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 100%;
+  transition: background 120ms var(--ease), border-color 120ms var(--ease);
+}
+
+.upload-device-btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.upload-device-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .camera-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 14px;
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);
@@ -3123,6 +3153,7 @@ a:hover {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  max-width: 100%;
 }
 
 .camera-btn:hover {
@@ -3131,10 +3162,37 @@ a:hover {
   color: var(--accent);
 }
 
+.camera-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Keep sticky header and mobile bottom navigation clear of scrolled results */
+.compare-wrap,
+.preview-box,
+.paper-preview,
+.kit-summary-grid,
+.result-handoff-bar,
+.scanner-stage-wrap,
+.collage-preview-wrap,
+#tool-alert,
+[id$="-result"],
+[id$="-result-wrap"],
+[id$="-compare"],
+[id$="-controls"],
+[id$="-work"],
+#kit-p-prev,
+#kit-s-prev,
+#kit-nd-prev,
+#qr-canvas-box {
+  scroll-margin-top: calc(var(--header-h) + 16px);
+  scroll-margin-bottom: calc(var(--bottom-nav-h) + 24px);
+}
+
 /* Desktop keeps Use camera clean and compact too, slightly emphasized on touch/phones */
 @media (min-width: 768px) and (pointer: fine) {
   .camera-btn {
-    opacity: 0.9;
+    opacity: 0.92;
   }
 }
 

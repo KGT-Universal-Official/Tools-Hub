@@ -50,6 +50,18 @@ export default defineConfig(() => {
           if (!fs.existsSync(noJekyllPath)) {
             fs.writeFileSync(noJekyllPath, '');
           }
+          fs.writeFileSync(path.resolve(distDir, '.nojekyll'), '');
+          const distIndex = path.resolve(distDir, 'index.html');
+          if (fs.existsSync(distIndex)) {
+            const html = fs.readFileSync(distIndex, 'utf8');
+            const updatedHtml = html.replace(
+              /href="\.\/assets\/manifest-[^"]+\.json"/g,
+              'href="./manifest.json"',
+            );
+            if (updatedHtml !== html) {
+              fs.writeFileSync(distIndex, updatedHtml);
+            }
+          }
         },
       },
     ],

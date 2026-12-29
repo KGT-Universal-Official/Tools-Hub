@@ -1051,6 +1051,55 @@
     }
   });
 
+  function prefersReducedMotion() {
+    return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function isTypingInField() {
+    var ae = document.activeElement;
+    if (!ae) return false;
+    var tag = (ae.tagName || '').toUpperCase();
+    if (tag === 'TEXTAREA') return true;
+    if (tag === 'INPUT') {
+      var t = String(ae.type || 'text').toLowerCase();
+      return ['text', 'search', 'number', 'email', 'url', 'tel', 'password'].indexOf(t) >= 0;
+    }
+    return ae.isContentEditable === true;
+  }
+
+  function getSafeScrollBounds() {
+    var header = document.getElementById('site-header');
+    var headerH = header ? header.getBoundingClientRect().height : 56;
+    var bottomNav = document.querySelector('.mobile-bottom-nav');
+    var bottomH = 0;
+    if (bottomNav && global.getComputedStyle(bottomNav).display !== 'none') {
+      bottomH = bottomNav.getBoundingClientRect().height || 64;
+    }
+    return {
+      top: Math.round(headerH + 16),
+      bottom: Math.round(window.innerHeight - bottomH - 16)
+    };
+  }
+
+  function scrollToResult(el, opts) {
+    if (!el || el.hidden) return;
+    var options = opts || {};
+    if (!options.force && isTypingInField()) return;
+    var rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
+    var bounds = getSafeScrollBounds();
+    if (!options.always && rect.top >= bounds.top && rect.top <= bounds.bottom - Math.min(rect.height, 140)) {
+      return;
+    }
+    var targetY = Math.max(0, window.pageYOffset + rect.top - bounds.top);
+    var behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+    try {
+      window.scrollTo({ top: targetY, behavior: behavior });
+    } catch (e) {
+      window.scrollTo(0, targetY);
+    }
+  }
+
   function wireDropzone(zoneEl, inputEl, onFiles, opts) {
     if (!zoneEl || !inputEl) return;
     var options = opts || {};
@@ -1058,10 +1107,11 @@
     var isImageAccept = accept.indexOf('image') >= 0;
 
     zoneEl.addEventListener('click', function (e) {
-      if (e.target.closest('.camera-btn') || e.target === inputEl || e.target.getAttribute('data-cam-input') === '1') return;
+      if (e.target.closest('.camera-btn') || e.target.closest('.upload-device-btn') || e.target === inputEl || e.target.getAttribute('data-cam-input') === '1') return;
       inputEl.click();
     });
     zoneEl.addEventListener('keydown', function (e) {
+      if (e.target.closest && (e.target.closest('.camera-btn') || e.target.closest('.upload-device-btn'))) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         inputEl.click();
@@ -1073,6 +1123,15 @@
       }
       inputEl.value = '';
     });
+
+    // Explicit "Upload from your device" button (opens gallery/file picker reliably)
+    var uploadBtn = zoneEl.querySelector('.upload-device-btn');
+    if (uploadBtn) {
+      uploadBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        inputEl.click();
+      });
+    }
 
     // Camera input button (added inside makeDropzoneHtml for image dropzones)
     var camBtn = zoneEl.querySelector('.camera-btn');
@@ -1134,18 +1193,22 @@
 
   function makeDropzoneHtml(id, title, sub, accept, multiple) {
     var isImg = String(accept || '').toLowerCase().indexOf('image') >= 0;
+    var uploadIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
     return (
       '<div class="dropzone" id="' + id + '-zone" role="button" tabindex="0" aria-label="' + escapeHtml(title) + '">' +
         '<div class="dropzone-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>' +
         '<p class="dropzone-title">' + escapeHtml(title) + '</p>' +
         '<p class="dropzone-sub">' + escapeHtml(sub) + '</p>' +
+        '<div class="dropzone-actions">' +
+          '<button type="button" class="upload-device-btn">' + uploadIcon + '<span>Upload from your device</span></button>' +
+          (isImg
+            ? '<button type="button" class="camera-btn">' + svgIcon('camera', 16) + '<span>Use camera</span></button>'
+            : '') +
+        '</div>' +
         (isImg
-          ? '<div class="dropzone-actions">' +
-              '<button type="button" class="camera-btn">' + svgIcon('camera', 16) + '<span>Use camera</span></button>' +
-            '</div>' +
-            '<p class="dropzone-paste-hint">Drag &amp; drop, browse, or paste an image (Ctrl+V)</p>' +
+          ? '<p class="dropzone-paste-hint">Drag &amp; drop, browse, or paste an image (Ctrl+V)</p>' +
             '<input type="file" data-cam-input="1" accept="image/*" capture="environment" style="display:none" />'
-          : '') +
+          : '<p class="dropzone-paste-hint">Drag &amp; drop or choose ' + (multiple ? 'files' : 'a file') + ' from your device</p>') +
         '<input type="file" id="' + id + '-input" accept="' + escapeHtml(accept) + '"' + (multiple ? ' multiple' : '') + ' />' +
       '</div>'
     );
@@ -1220,6 +1283,7 @@
     renderContinueWith: renderContinueWith,
     renderCompareSlider: renderCompareSlider,
     registerPasteHandler: registerPasteHandler,
+    scrollToResult: scrollToResult,
     wireDropzone: wireDropzone,
     makeDropzoneHtml: makeDropzoneHtml,
     renderDonutSvg: renderDonutSvg,
@@ -1348,6 +1412,7 @@
         } else if (res.scaled) {
           K.showAlert('Image dimensions were gently reduced to fit under ' + targetKB + ' KB.', 'success');
         }
+        setTimeout(function () { K.scrollToResult(container.querySelector('#ic-compare')); }, 50);
       }).catch(function (err) {
         K.showAlert(err.message || 'Could not compress image.', 'error');
       }).finally(function () {
@@ -1767,6 +1832,7 @@
       })).then(function () {
         renderList();
         K.showAlert('Converted ' + items.length + ' image(s) to ' + ext.toUpperCase() + '. Tap Download on each file.', 'success');
+        setTimeout(function () { K.scrollToResult(listEl); }, 50);
       }).catch(function (err) {
         K.showAlert(err.message || 'Conversion failed.', 'error');
       }).finally(function () {
@@ -1900,6 +1966,7 @@
           { toolId: 'images-to-pdf', label: 'Images to PDF', getFile: getEpFile }
         ], { getFile: getEpFile });
         K.showAlert(ok ? 'Ready! File is ' + K.formatBytes(res.blob.size) + ' and fits under ' + maxKB + ' KB.' : 'Could not fit below ' + maxKB + ' KB. Increase the KB limit slightly.', ok ? 'success' : 'warning');
+        setTimeout(function () { K.scrollToResult(resultWrap); }, 50);
       }).catch(function (err) {
         K.showAlert(err.message, 'error');
       });
@@ -2397,6 +2464,7 @@
           var blob = new Blob([bytes], { type: 'application/pdf' });
           K.downloadBlob(blob, 'merged-document.pdf');
           K.showAlert('Merged ' + items.length + ' PDFs (' + totalPages + ' pages, ' + K.formatBytes(blob.size) + ').', 'success');
+          setTimeout(function () { K.scrollToResult(document.getElementById('tool-alert')); }, 50);
         });
       }).catch(function (err) {
         K.showAlert('Merge failed: ' + (err.message || 'Check that PDFs are not password-protected.'), 'error');
@@ -3917,7 +3985,10 @@
       generate(true);
     });
     [sizeEl, fgEl, bgEl].forEach(function (el) { el.addEventListener('change', function () { generate(true); }); });
-    container.querySelector('#qr-gen-btn').addEventListener('click', function () { generate(false); });
+    container.querySelector('#qr-gen-btn').addEventListener('click', function () {
+      generate(false);
+      setTimeout(function () { K.scrollToResult(container.querySelector('#qr-canvas-box'), { force: true }); }, 40);
+    });
     dlBtn.addEventListener('click', function () {
       K.canvasToBlob(canvas, 'image/png', 1).then(function (blob) {
         K.downloadBlob(blob, 'kgt-qr-' + mode + '.png');
@@ -4021,6 +4092,7 @@
           openLink.hidden = true;
         }
         K.showAlert('QR code decoded successfully!', 'success');
+        setTimeout(function () { K.scrollToResult(wrap); }, 50);
       }).catch(function (err) {
         K.showAlert(err.message, 'error');
       });
@@ -4346,6 +4418,7 @@
         controls.hidden = false;
         rangeEl.value = 'all';
         K.showToast('PDF loaded (' + doc.numPages + ' page' + (doc.numPages === 1 ? '' : 's') + ')');
+        setTimeout(function () { K.scrollToResult(controls); }, 50);
       }).catch(function () {
         K.showAlert('Could not open this PDF. It may be corrupted or password-protected.', 'error');
       });
@@ -5042,7 +5115,7 @@
       } else if ('caches' in window) {
         cacheBtn.disabled = true;
         cacheBtn.textContent = 'Saving offline packs...';
-        caches.open('kgt-studio-tools-v3').then(function (cache) {
+        caches.open('kgt-studio-tools-v7').then(function (cache) {
           return Promise.all(urls.map(function (u) {
             return fetch(u).then(function (res) { if (res.ok) return cache.put(u, res); });
           }));
@@ -5111,6 +5184,7 @@
           progPct.textContent = '100%';
           progLabel.textContent = 'Finished reading text.';
           K.showAlert(outputEl.value ? 'Text extracted successfully.' : 'No readable text was found. Try a clearer, well-lit image.', outputEl.value ? 'success' : 'warning');
+          setTimeout(function () { K.scrollToResult(outputEl, { force: true }); }, 60);
           return worker.terminate();
         });
       }).then(function () {
@@ -6050,6 +6124,7 @@
         { toolId: 'watermark-tool', label: 'Watermark PDF', getFile: getPdfFile },
         { toolId: 'pdf-to-images', label: 'PDF to Images', getFile: getPdfFile }
       ], { getFile: getPdfFile });
+      setTimeout(function () { K.scrollToResult(resultEl); }, 50);
     }
 
     runBtn.addEventListener('click', function () {
@@ -6404,6 +6479,7 @@
         } else {
           K.showAlert('');
         }
+        setTimeout(function () { K.scrollToResult(container.querySelector('#pnd-compare')); }, 50);
       });
     }
 
@@ -7797,6 +7873,7 @@
         statusText.textContent = 'Done on your device — model cached for offline use.';
         controls.hidden = false;
         renderCutout();
+        setTimeout(function () { K.scrollToResult(compareEl); }, 80);
       }).catch(function (err) {
         statusText.textContent = 'Could not load the on-device model.';
         K.showAlert('Could not run background removal right now. If this is your first time using it, check your internet connection so the small model can download and be saved for offline use. (' + (err && err.message ? err.message : 'Error') + ')', 'error');
@@ -8222,6 +8299,7 @@
         activeIdx = pages.length - 1;
         showActivePage();
         K.showToast('Added ' + loaded.length + ' page' + (loaded.length === 1 ? '' : 's'));
+        setTimeout(function () { K.scrollToResult(container.querySelector('#sc-stage-wrap')); }, 60);
       }).catch(function (err) {
         K.showAlert(err.message || 'Could not load image.', 'error');
       });
@@ -8572,6 +8650,7 @@
         container.querySelector('#kit-p-img').src = state.photoUrl;
         container.querySelector('#kit-p-cap').textContent = res.width + '×' + res.height + ' px · ' + K.formatBytes(res.blob.size) + (res.blob.size <= state.photoMaxKb * 1024 ? ' (OK)' : ' (over limit)');
         container.querySelector('#kit-p-prev').hidden = false;
+        setTimeout(function () { K.scrollToResult(container.querySelector('#kit-p-prev')); }, 50);
         buildStampedPhoto();
       });
     }
@@ -8588,6 +8667,7 @@
         container.querySelector('#kit-s-img').src = state.sigUrl;
         container.querySelector('#kit-s-cap').textContent = res.width + '×' + res.height + ' px · ' + K.formatBytes(res.blob.size) + (res.blob.size <= state.sigMaxKb * 1024 ? ' (OK)' : ' (over limit)');
         container.querySelector('#kit-s-prev').hidden = false;
+        setTimeout(function () { K.scrollToResult(container.querySelector('#kit-s-prev')); }, 50);
       });
     }
 
@@ -9069,6 +9149,7 @@
           });
         }
         refresh();
+        setTimeout(function () { K.scrollToResult(container.querySelector('#col-canvas')); }, 60);
       }).catch(function (err) { K.showAlert(err.message, 'error'); });
     }
 

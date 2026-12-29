@@ -1,5 +1,5 @@
 /* KGT Studio Tools Service Worker - Network-first for HTML/CSS/JS with offline fallback */
-const CACHE_NAME = 'kgt-studio-tools-v6';
+const CACHE_NAME = 'kgt-studio-tools-v7';
 
 const LOCAL_ASSETS = [
   './',
@@ -36,7 +36,7 @@ function isValidAssetResponse(urlStr, res) {
 }
 
 function isCoreCodeAsset(pathname) {
-  return pathname === '/' || /\.(html|css|js)$/i.test(pathname);
+  return pathname.endsWith('/') || /\.(html|css|js)$/i.test(pathname);
 }
 
 self.addEventListener('install', (event) => {
