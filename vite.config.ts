@@ -9,6 +9,8 @@ const STATIC_ROOT_FILES = [
   'sw.js',
   'logo.png',
   'insta.png',
+  'sitemap.xml',
+  'robots.txt',
 ];
 
 function copyFileSafe(srcFile: string, destFile: string): void {
@@ -19,10 +21,29 @@ function copyFileSafe(srcFile: string, destFile: string): void {
   fs.copyFileSync(srcFile, destFile);
 }
 
+function copyDirSafe(srcDir: string, destDir: string): void {
+  if (!fs.existsSync(srcDir)) {
+    return;
+  }
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const srcPath = path.join(srcDir, entry.name);
+    const destPath = path.join(destDir, entry.name);
+    if (entry.isDirectory()) {
+      copyDirSafe(srcPath, destPath);
+    } else if (entry.isFile()) {
+      copyFileSafe(srcPath, destPath);
+    }
+  }
+}
+
 export default defineConfig(() => {
+  const rootDir = import.meta.dirname;
+  const publicDir = path.resolve(rootDir, 'public');
+
   return {
     base: './',
-    publicDir: 'public',
+    publicDir,
     build: {
       outDir: 'dist',
       emptyOutDir: true,
@@ -36,14 +57,21 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const rootDir = import.meta.dirname;
           const distDir = path.resolve(rootDir, 'dist');
           fs.mkdirSync(distDir, { recursive: true });
+
+          // Guarantee every file in public/ (including sitemap.xml and robots.txt) is in dist/
+          copyDirSafe(publicDir, distDir);
 
           for (const file of STATIC_ROOT_FILES) {
             const srcFile = path.resolve(rootDir, file);
             const destFile = path.resolve(distDir, file);
-            copyFileSafe(srcFile, destFile);
+            // Prefer public/ when both exist (e.g. sitemap.xml, robots.txt)
+            if (!fs.existsSync(destFile)) {
+              copyFileSafe(srcFile, destFile);
+            } else if (file !== 'sitemap.xml' && file !== 'robots.txt') {
+              copyFileSafe(srcFile, destFile);
+            }
           }
 
           // Ensure .nojekyll exists so GitHub Pages never ignores underscore files/assets
