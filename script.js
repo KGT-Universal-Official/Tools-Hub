@@ -1064,7 +1064,7 @@
     if (tag === 'TEXTAREA') return true;
     if (tag === 'INPUT') {
       var t = String(ae.type || 'text').toLowerCase();
-      return ['text', 'search', 'number', 'email', 'url', 'tel', 'password'].indexOf(t) >= 0;
+      return ['text', 'search', 'number', 'email', 'url', 'tel', 'password', 'date', 'time', 'datetime-local', 'month'].indexOf(t) >= 0;
     }
     return ae.isContentEditable === true;
   }
@@ -1083,23 +1083,82 @@
     };
   }
 
-  function scrollToResult(el, opts) {
-    if (!el || el.hidden) return;
+  var activeScrollToken = 0;
+  var activeScrollRetryTimer = null;
+
+  function scrollToSection(elOrSelector, opts) {
     var options = opts || {};
+    var el = typeof elOrSelector === 'string' ? document.querySelector(elOrSelector) : elOrSelector;
+    if (!el || el.hidden) return;
     if (!options.force && isTypingInField()) return;
-    var rect = el.getBoundingClientRect();
-    if (rect.width === 0 && rect.height === 0) return;
-    var bounds = getSafeScrollBounds();
-    if (!options.always && rect.top >= bounds.top && rect.top <= bounds.bottom - Math.min(rect.height, 140)) {
-      return;
+
+    var token = ++activeScrollToken;
+    if (activeScrollRetryTimer) {
+      clearTimeout(activeScrollRetryTimer);
+      activeScrollRetryTimer = null;
     }
-    var targetY = Math.max(0, window.pageYOffset + rect.top - bounds.top);
-    var behavior = prefersReducedMotion() ? 'auto' : 'smooth';
-    try {
-      window.scrollTo({ top: targetY, behavior: behavior });
-    } catch (e) {
-      window.scrollTo(0, targetY);
+
+    function computeTarget(node) {
+      var rect = node.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return null;
+      var bounds = getSafeScrollBounds();
+      var cs = global.getComputedStyle ? global.getComputedStyle(node) : null;
+      var cssMarginTop = cs ? parseFloat(cs.scrollMarginTop) : 0;
+      var topOffset = (cssMarginTop && cssMarginTop > bounds.top) ? Math.round(cssMarginTop) : bounds.top;
+      return { rect: rect, topOffset: topOffset, bottomClear: bounds.bottom };
     }
+
+    function performScroll(node, isRetry) {
+      if (token !== activeScrollToken || !node || node.hidden || !document.body.contains(node)) return false;
+      if (!options.force && isTypingInField()) return false;
+      var info = computeTarget(node);
+      if (!info) return false;
+      var rect = info.rect;
+      var minVis = Math.min(rect.height, 140);
+      var alreadyVisible = rect.top >= info.topOffset && rect.top <= (info.bottomClear - minVis);
+      if (!options.always && alreadyVisible) {
+        return true;
+      }
+      if (isRetry && alreadyVisible) {
+        return true;
+      }
+      var maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      var targetY = Math.max(0, Math.min(maxScroll, window.pageYOffset + rect.top - info.topOffset));
+      var behavior = prefersReducedMotion() ? 'auto' : (options.behavior || 'smooth');
+      try {
+        window.scrollTo({ top: targetY, behavior: behavior });
+      } catch (e) {
+        window.scrollTo(0, targetY);
+      }
+      return true;
+    }
+
+    var raf = global.requestAnimationFrame || function (cb) { return setTimeout(cb, 16); };
+    raf(function () {
+      raf(function () {
+        if (token !== activeScrollToken) return;
+        var before = el.getBoundingClientRect();
+        performScroll(el, false);
+        if (options.retry !== false) {
+          var delay = typeof options.retryDelay === 'number' ? options.retryDelay : 260;
+          activeScrollRetryTimer = setTimeout(function () {
+            activeScrollRetryTimer = null;
+            if (token !== activeScrollToken || !el || el.hidden || !document.body.contains(el)) return;
+            var after = el.getBoundingClientRect();
+            var heightShifted = Math.abs(after.height - before.height) > 24;
+            var bounds = getSafeScrollBounds();
+            var stillOutOfView = after.top < bounds.top - 8 || after.top > bounds.bottom - Math.min(after.height, 140);
+            if (heightShifted || stillOutOfView) {
+              performScroll(el, true);
+            }
+          }, delay);
+        }
+      });
+    });
+  }
+
+  function scrollToResult(el, opts) {
+    scrollToSection(el, opts);
   }
 
   function wireDropzone(zoneEl, inputEl, onFiles, opts) {
@@ -1119,9 +1178,18 @@
         inputEl.click();
       }
     });
+    function dispatchFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      onFiles(fileList);
+      if (options.scrollTarget) {
+        var tgt = typeof options.scrollTarget === 'function' ? options.scrollTarget() : options.scrollTarget;
+        if (tgt) scrollToSection(tgt);
+      }
+    }
+
     inputEl.addEventListener('change', function () {
       if (inputEl.files && inputEl.files.length) {
-        onFiles(Array.prototype.slice.call(inputEl.files));
+        dispatchFiles(Array.prototype.slice.call(inputEl.files));
       }
       inputEl.value = '';
     });
@@ -1145,7 +1213,7 @@
       });
       camInput.addEventListener('change', function () {
         if (camInput.files && camInput.files.length) {
-          onFiles(Array.prototype.slice.call(camInput.files));
+          dispatchFiles(Array.prototype.slice.call(camInput.files));
         }
         camInput.value = '';
       });
@@ -1165,13 +1233,13 @@
     });
     zoneEl.addEventListener('drop', function (e) {
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
-        onFiles(Array.prototype.slice.call(e.dataTransfer.files));
+        dispatchFiles(Array.prototype.slice.call(e.dataTransfer.files));
       }
     });
 
     // Register clipboard paste handler for image dropzones (unless explicitly disabled)
     if (isImageAccept && options.paste !== false) {
-      registerPasteHandler(onFiles);
+      registerPasteHandler(dispatchFiles);
     }
 
     // Automatically consume any pending tool-to-tool handoff file targeting this tool
@@ -1285,6 +1353,7 @@
     renderContinueWith: renderContinueWith,
     renderCompareSlider: renderCompareSlider,
     registerPasteHandler: registerPasteHandler,
+    scrollToSection: scrollToSection,
     scrollToResult: scrollToResult,
     wireDropzone: wireDropzone,
     makeDropzoneHtml: makeDropzoneHtml,
@@ -1414,7 +1483,7 @@
         } else if (res.scaled) {
           K.showAlert('Image dimensions were gently reduced to fit under ' + targetKB + ' KB.', 'success');
         }
-        setTimeout(function () { K.scrollToResult(container.querySelector('#ic-compare')); }, 50);
+        K.scrollToSection(container.querySelector('#ic-compare'));
       }).catch(function (err) {
         K.showAlert(err.message || 'Could not compress image.', 'error');
       }).finally(function () {
@@ -1425,6 +1494,8 @@
 
     K.wireDropzone(container.querySelector('#ic-zone'), container.querySelector('#ic-input'), function (files) {
       K.showAlert('');
+      controls.hidden = false;
+      K.scrollToSection(controls);
       K.loadImageFromFile(files[0]).then(function (imgObj) {
         cleanupUrls();
         state.file = files[0];
@@ -1703,6 +1774,8 @@
 
     K.wireDropzone(container.querySelector('#ir-zone'), container.querySelector('#ir-input'), function (files) {
       K.showAlert('');
+      controls.hidden = false;
+      K.scrollToSection(controls);
       K.loadImageFromFile(files[0]).then(function (imgObj) {
         if (state.imgObj && state.imgObj.url) URL.revokeObjectURL(state.imgObj.url);
         state.file = files[0];
@@ -1711,6 +1784,7 @@
         state.flipH = false;
         controls.hidden = false;
         rebuildSource();
+        K.scrollToSection(controls);
       }).catch(function (err) {
         K.showAlert(err.message, 'error');
       });
@@ -1778,6 +1852,7 @@
     K.wireDropzone(container.querySelector('#cv-zone'), container.querySelector('#cv-input'), function (files) {
       K.showAlert('');
       var added = 0;
+      K.scrollToSection(listEl);
       Promise.all(files.map(function (f) {
         return K.loadImageFromFile(f).then(function (imgObj) {
           items.push({ file: f, imgObj: imgObj, thumb: imgObj.url, outBlob: null, outExt: '' });
@@ -1786,6 +1861,7 @@
       })).then(function () {
         if (added === 0) K.showAlert('No supported image files were added. Choose JPG, PNG or WebP.', 'error');
         renderList();
+        if (added > 0) K.scrollToSection(listEl, { always: true });
       });
     });
 
@@ -1834,7 +1910,7 @@
       })).then(function () {
         renderList();
         K.showAlert('Converted ' + items.length + ' image(s) to ' + ext.toUpperCase() + '. Tap Download on each file.', 'success');
-        setTimeout(function () { K.scrollToResult(listEl); }, 50);
+        K.scrollToSection(listEl);
       }).catch(function (err) {
         K.showAlert(err.message || 'Conversion failed.', 'error');
       }).finally(function () {
@@ -1968,7 +2044,7 @@
           { toolId: 'images-to-pdf', label: 'Images to PDF', getFile: getEpFile }
         ], { getFile: getEpFile });
         K.showAlert(ok ? 'Ready! File is ' + K.formatBytes(res.blob.size) + ' and fits under ' + maxKB + ' KB.' : 'Could not fit below ' + maxKB + ' KB. Increase the KB limit slightly.', ok ? 'success' : 'warning');
-        setTimeout(function () { K.scrollToResult(resultWrap); }, 50);
+        K.scrollToSection(resultWrap);
       }).catch(function (err) {
         K.showAlert(err.message, 'error');
       });
@@ -1986,6 +2062,8 @@
     });
 
     K.wireDropzone(container.querySelector('#ep-zone'), container.querySelector('#ep-input'), function (files) {
+      resultWrap.hidden = false;
+      K.scrollToSection(resultWrap);
       K.loadImageFromFile(files[0]).then(function (imgObj) {
         if (state.imgObj && state.imgObj.url) URL.revokeObjectURL(state.imgObj.url);
         state.file = files[0];
@@ -2138,12 +2216,14 @@
     }
 
     K.wireDropzone(container.querySelector('#ps-zone'), container.querySelector('#ps-input'), function (files) {
+      K.scrollToSection(previewCanvas);
       K.loadImageFromFile(files[0]).then(function (imgObj) {
         if (state.imgObj && state.imgObj.url) URL.revokeObjectURL(state.imgObj.url);
         state.imgObj = imgObj;
         pngBtn.disabled = false;
         pdfBtn.disabled = false;
         refreshPreview();
+        K.scrollToSection(previewCanvas);
       }).catch(function (err) {
         K.showAlert(err.message, 'error');
       });
@@ -2245,13 +2325,21 @@
 
     K.wireDropzone(container.querySelector('#i2p-zone'), container.querySelector('#i2p-input'), function (files) {
       K.showAlert('');
+      var added = 0;
+      if (!items.length) {
+        listEl.innerHTML = '<div class="empty-inline">Adding ' + files.length + ' image' + (files.length === 1 ? '' : 's') + '...</div>';
+      }
+      K.scrollToSection(listEl, { always: true });
       Promise.all(files.map(function (f) {
         return K.loadImageFromFile(f).then(function (imgObj) {
           items.push({ file: f, img: imgObj.img, url: imgObj.url, width: imgObj.width, height: imgObj.height });
+          added++;
+          renderList();
         }).catch(function () {});
       })).then(function () {
         if (!items.length) K.showAlert('No supported image files found. Select JPG, PNG or WebP.', 'error');
         renderList();
+        if (added > 0) K.scrollToSection(listEl, { always: true });
       });
     });
 
@@ -2414,15 +2502,23 @@
       if (!PDFLib) return;
       K.showAlert('');
       var failed = 0;
+      var added = 0;
+      if (!items.length) {
+        listEl.innerHTML = '<div class="empty-inline">Reading ' + files.length + ' PDF' + (files.length === 1 ? '' : 's') + '...</div>';
+      }
+      K.scrollToSection(listEl, { always: true });
       Promise.all(files.map(function (f) {
         return f.arrayBuffer().then(function (buf) {
           return PDFLib.PDFDocument.load(buf).then(function (doc) {
             items.push({ file: f, buffer: buf, pages: doc.getPageCount() });
+            added++;
+            renderList();
           });
         }).catch(function () { failed++; });
       })).then(function () {
         if (failed > 0) K.showAlert(failed + ' file(s) could not be read. Make sure they are valid, unencrypted PDFs.', 'warning');
         renderList();
+        if (added > 0) K.scrollToSection(listEl, { always: true });
       });
     });
 
@@ -2466,7 +2562,7 @@
           var blob = new Blob([bytes], { type: 'application/pdf' });
           K.downloadBlob(blob, 'merged-document.pdf');
           K.showAlert('Merged ' + items.length + ' PDFs (' + totalPages + ' pages, ' + K.formatBytes(blob.size) + ').', 'success');
-          setTimeout(function () { K.scrollToResult(document.getElementById('tool-alert')); }, 50);
+          K.scrollToSection(document.getElementById('tool-alert'));
         });
       }).catch(function (err) {
         K.showAlert('Merge failed: ' + (err.message || 'Check that PDFs are not password-protected.'), 'error');
@@ -2540,6 +2636,10 @@
       if (!PDFLib) return;
       var f = files[0];
       K.showAlert('');
+      nameEl.textContent = f.name;
+      totalEl.textContent = '...';
+      panel.hidden = false;
+      K.scrollToSection(panel, { always: true });
       f.arrayBuffer().then(function (buf) {
         return PDFLib.PDFDocument.load(buf).then(function (doc) {
           state.file = f;
@@ -2556,8 +2656,10 @@
             pageBtns.innerHTML += '<span class="field-hint">Showing first 120 pages. Use Extract range for later pages.</span>';
           }
           panel.hidden = false;
+          K.scrollToSection(panel);
         });
       }).catch(function () {
+        panel.hidden = true;
         K.showAlert('Could not open that PDF. Make sure it is a valid, unencrypted PDF file.', 'error');
       });
     });
@@ -2885,6 +2987,7 @@
       b.classList.add('is-active');
       mode = b.getAttribute('data-m');
       calc();
+      K.scrollToSection(statsEl);
     });
     container.querySelector('#gst-presets').addEventListener('click', function (e) {
       var b = e.target.closest('.preset-btn');
@@ -2893,6 +2996,7 @@
       b.classList.add('is-active');
       rateEl.value = b.getAttribute('data-r');
       calc();
+      K.scrollToSection(statsEl);
     });
     [amtEl, rateEl, currEl].forEach(function (el) { el.addEventListener('input', calc); el.addEventListener('change', calc); });
     container.querySelector('#gst-copy').addEventListener('click', function () { K.copyText(lastSummary, 'GST summary copied'); });
@@ -2975,6 +3079,7 @@
       }
       tenureUnit = next;
       calc();
+      K.scrollToSection(statsEl);
     });
     calc();
   };
@@ -3121,6 +3226,7 @@
       b.classList.add('is-active');
       mode = b.getAttribute('data-m');
       renderMode();
+      K.scrollToSection(resEl);
     });
     renderMode();
   };
@@ -3447,6 +3553,7 @@
       startLbl.textContent = mode === 'age' ? 'Date of Birth' : 'Start Date';
       endLbl.textContent = mode === 'age' ? 'Calculate age on' : 'End Date';
       calc();
+      K.scrollToSection(resEl);
     });
     startEl.addEventListener('input', calc);
     endEl.addEventListener('input', calc);
@@ -3989,7 +4096,7 @@
     [sizeEl, fgEl, bgEl].forEach(function (el) { el.addEventListener('change', function () { generate(true); }); });
     container.querySelector('#qr-gen-btn').addEventListener('click', function () {
       generate(false);
-      setTimeout(function () { K.scrollToResult(container.querySelector('#qr-canvas-box'), { force: true }); }, 40);
+      K.scrollToSection(container.querySelector('#qr-canvas-box'), { force: true });
     });
     dlBtn.addEventListener('click', function () {
       K.canvasToBlob(canvas, 'image/png', 1).then(function (blob) {
@@ -4063,6 +4170,11 @@
 
     K.wireDropzone(container.querySelector('#qrs-zone'), container.querySelector('#qrs-input'), function (files) {
       K.showAlert('');
+      wrap.hidden = false;
+      outEl.textContent = 'Scanning QR code...';
+      typeEl.textContent = 'Processing locally on your device';
+      openLink.hidden = true;
+      K.scrollToSection(wrap, { always: true });
       K.loadImageFromFile(files[0]).then(function (imgObj) {
         if (currentUrl) URL.revokeObjectURL(currentUrl);
         currentUrl = imgObj.url;
@@ -4075,6 +4187,7 @@
           typeEl.textContent = 'Try a clearer, closer or higher-contrast photo.';
           openLink.hidden = true;
           K.showAlert('Could not find a readable QR code in that image. Make sure the whole square code is clear and well lit.', 'warning');
+          K.scrollToSection(wrap);
           return;
         }
         lastText = decoded;
@@ -4094,7 +4207,7 @@
           openLink.hidden = true;
         }
         K.showAlert('QR code decoded successfully!', 'success');
-        setTimeout(function () { K.scrollToResult(wrap); }, 50);
+        K.scrollToSection(wrap);
       }).catch(function (err) {
         K.showAlert(err.message, 'error');
       });
@@ -4202,7 +4315,10 @@
       fillEl.style.background = st.color;
     }
 
-    container.querySelector('#pw-gen').addEventListener('click', generateSingle);
+    container.querySelector('#pw-gen').addEventListener('click', function () {
+      generateSingle();
+      K.scrollToSection(valEl.closest('.pw-output-box') || valEl, { force: true });
+    });
     lenEl.addEventListener('input', generateSingle);
     container.querySelectorAll('input[type="checkbox"]').forEach(function (cb) { cb.addEventListener('change', generateSingle); });
     container.querySelector('#pw-copy').addEventListener('click', function () {
@@ -4219,6 +4335,7 @@
         rows += '<div class="pw-output-box" style="padding:10px 12px"><span class="pw-value" style="font-size:14px">' + K.escapeHtml(p) + '</span><button type="button" class="btn btn-secondary btn-sm" data-cp="' + K.escapeHtml(p) + '">Copy</button></div>';
       }
       bulkEl.innerHTML = rows;
+      K.scrollToSection(bulkEl, { force: true });
     });
     bulkEl.addEventListener('click', function (e) {
       var b = e.target.closest('[data-cp]');
@@ -4406,6 +4523,11 @@
       K.showAlert('');
       clearResults();
       state.file = file;
+      fnameEl.textContent = file.name.length > 22 ? file.name.slice(0, 19) + '...' : file.name;
+      pagesEl.textContent = '...';
+      fsizeEl.textContent = K.formatBytes(file.size);
+      controls.hidden = false;
+      K.scrollToSection(controls, { always: true });
       file.arrayBuffer().then(function (buf) {
         state.arrayBuf = buf;
         return pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
@@ -4420,7 +4542,7 @@
         controls.hidden = false;
         rangeEl.value = 'all';
         K.showToast('PDF loaded (' + doc.numPages + ' page' + (doc.numPages === 1 ? '' : 's') + ')');
-        setTimeout(function () { K.scrollToResult(controls); }, 50);
+        K.scrollToSection(controls);
       }).catch(function () {
         K.showAlert('Could not open this PDF. It may be corrupted or password-protected.', 'error');
       });
@@ -4504,6 +4626,7 @@
         });
       }
       renderNext();
+      K.scrollToSection(gridEl);
     });
 
     gridEl.addEventListener('click', function (e) {
@@ -4741,6 +4864,8 @@
       K.showAlert('');
       state.file = f;
       state.isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      controls.hidden = false;
+      K.scrollToSection(controls, { always: true });
       if (state.isPdf) {
         f.arrayBuffer().then(function (buf) {
           state.pdfBytes = buf;
@@ -4750,6 +4875,7 @@
           pdfNameEl.textContent = f.name + ' (' + K.formatBytes(f.size) + ')';
           captionEl.textContent = 'PDF mode • Watermark stamps every page';
           dlBtn.textContent = 'Download Watermarked PDF';
+          K.scrollToSection(controls);
         }).catch(function () {
           K.showAlert('Could not read this PDF file.', 'error');
         });
@@ -4761,6 +4887,7 @@
           pdfInfo.hidden = true;
           dlBtn.textContent = 'Download Watermarked Image';
           renderImagePreview();
+          K.scrollToSection(controls);
         }).catch(function () {
           K.showAlert('Please upload a valid image (JPG, PNG, WebP) or PDF file.', 'error');
         });
@@ -5117,7 +5244,7 @@
       } else if ('caches' in window) {
         cacheBtn.disabled = true;
         cacheBtn.textContent = 'Saving offline packs...';
-        caches.open('kgt-studio-tools-v8').then(function (cache) {
+        caches.open('kgt-studio-tools-v9').then(function (cache) {
           return Promise.all(urls.map(function (u) {
             return fetch(u).then(function (res) { if (res.ok) return cache.put(u, res); });
           }));
@@ -5147,6 +5274,7 @@
       previewImg.src = state.imgUrl;
       captionEl.textContent = f.name + ' (' + K.formatBytes(f.size) + ')';
       workEl.hidden = false;
+      K.scrollToSection(workEl, { always: true });
     });
 
     runBtn.addEventListener('click', function () {
@@ -5186,7 +5314,7 @@
           progPct.textContent = '100%';
           progLabel.textContent = 'Finished reading text.';
           K.showAlert(outputEl.value ? 'Text extracted successfully.' : 'No readable text was found. Try a clearer, well-lit image.', outputEl.value ? 'success' : 'warning');
-          setTimeout(function () { K.scrollToResult(outputEl, { force: true }); }, 60);
+          K.scrollToSection(outputEl, { force: true });
           return worker.terminate();
         });
       }).then(function () {
@@ -5803,6 +5931,7 @@
         workEl.hidden = false;
         runAutoFloodFill();
         K.showToast('Background replaced — refine with brush if needed');
+        K.scrollToSection(workEl, { always: true });
       }).catch(function () {
         K.showAlert('Could not load this photo file.', 'error');
       });
@@ -6006,6 +6135,11 @@
       K.showAlert('');
       resultEl.hidden = true;
       progWrap.hidden = true;
+      fnameEl.textContent = file.name;
+      origEl.textContent = K.formatBytes(file.size);
+      pagesEl.textContent = '...';
+      controls.hidden = false;
+      K.scrollToSection(controls, { always: true });
       file.arrayBuffer().then(function (buf) {
         state.file = file;
         state.arrayBuf = buf;
@@ -6126,7 +6260,7 @@
         { toolId: 'watermark-tool', label: 'Watermark PDF', getFile: getPdfFile },
         { toolId: 'pdf-to-images', label: 'PDF to Images', getFile: getPdfFile }
       ], { getFile: getPdfFile });
-      setTimeout(function () { K.scrollToResult(resultEl); }, 50);
+      K.scrollToSection(resultEl);
     }
 
     runBtn.addEventListener('click', function () {
@@ -6481,7 +6615,7 @@
         } else {
           K.showAlert('');
         }
-        setTimeout(function () { K.scrollToResult(container.querySelector('#pnd-compare')); }, 50);
+        K.scrollToSection(container.querySelector('#pnd-compare'));
       });
     }
 
@@ -6492,6 +6626,8 @@
     K.wireDropzone(container.querySelector('#pnd-drop-zone'), container.querySelector('#pnd-drop-input'), function (files) {
       var file = files[0];
       if (!file) return;
+      controls.hidden = false;
+      K.scrollToSection(controls, { always: true });
       K.loadImageFromFile(file).then(function (imgObj) {
         state.imgObj = imgObj;
         state.origBytes = file.size;
@@ -7538,6 +7674,7 @@
             state[sideKey].rot = 0;
             K.showAlert('');
             syncSlotUI(sideKey);
+            K.scrollToSection(container.querySelector('#idc-preview'));
           }).catch(function (err) {
             K.showAlert(err.message, 'error');
           });
@@ -7911,7 +8048,7 @@
         statusText.textContent = 'Done on your device — model cached for offline use.';
         controls.hidden = false;
         renderCutout();
-        setTimeout(function () { K.scrollToResult(compareEl); }, 80);
+        K.scrollToSection(compareEl);
       }).catch(function (err) {
         statusText.textContent = 'Could not load the on-device model.';
         K.showAlert('Could not run background removal right now. If this is your first time using it, check your internet connection so the small model can download and be saved for offline use. (' + (err && err.message ? err.message : 'Error') + ')', 'error');
@@ -7921,6 +8058,9 @@
     K.wireDropzone(container.querySelector('#bgr-drop-zone'), container.querySelector('#bgr-drop-input'), function (files) {
       var file = files[0];
       if (!file) return;
+      controls.hidden = false;
+      statusText.textContent = 'Reading photo on your device...';
+      K.scrollToSection(controls, { always: true });
       K.loadImageFromFile(file).then(function (imgObj) {
         cleanupUrls();
         state.file = file;
@@ -8329,6 +8469,7 @@
         return;
       }
       K.showAlert('');
+      K.scrollToSection(container.querySelector('#sc-stage-wrap'), { always: true });
       Promise.all(imgFiles.map(function (f) { return K.loadImageFromFile(f).then(function (obj) { return { f: f, obj: obj }; }); })).then(function (loaded) {
         loaded.forEach(function (it) {
           var pg = { id: nextId++, name: it.f.name || 'page.jpg', imgObj: it.obj, corners: defaultCorners(), mode: 'magic', brightness: 0, rotation: 0 };
@@ -8337,7 +8478,7 @@
         activeIdx = pages.length - 1;
         showActivePage();
         K.showToast('Added ' + loaded.length + ' page' + (loaded.length === 1 ? '' : 's'));
-        setTimeout(function () { K.scrollToResult(container.querySelector('#sc-stage-wrap')); }, 60);
+        K.scrollToSection(container.querySelector('#sc-stage-wrap'));
       }).catch(function (err) {
         K.showAlert(err.message || 'Could not load image.', 'error');
       });
@@ -8688,7 +8829,7 @@
         container.querySelector('#kit-p-img').src = state.photoUrl;
         container.querySelector('#kit-p-cap').textContent = res.width + '×' + res.height + ' px · ' + K.formatBytes(res.blob.size) + (res.blob.size <= state.photoMaxKb * 1024 ? ' (OK)' : ' (over limit)');
         container.querySelector('#kit-p-prev').hidden = false;
-        setTimeout(function () { K.scrollToResult(container.querySelector('#kit-p-prev')); }, 50);
+        K.scrollToSection(container.querySelector('#kit-p-prev'));
         buildStampedPhoto();
       });
     }
@@ -8705,7 +8846,7 @@
         container.querySelector('#kit-s-img').src = state.sigUrl;
         container.querySelector('#kit-s-cap').textContent = res.width + '×' + res.height + ' px · ' + K.formatBytes(res.blob.size) + (res.blob.size <= state.sigMaxKb * 1024 ? ' (OK)' : ' (over limit)');
         container.querySelector('#kit-s-prev').hidden = false;
-        setTimeout(function () { K.scrollToResult(container.querySelector('#kit-s-prev')); }, 50);
+        K.scrollToSection(container.querySelector('#kit-s-prev'));
       });
     }
 
@@ -8906,11 +9047,14 @@
         K.showAlert('Please select a PDF file.', 'error');
         return;
       }
+      pdfStatus.textContent = 'Reading ' + f.name + '...';
+      K.scrollToSection(pdfStatus, { always: true });
       f.arrayBuffer().then(function (buf) {
         state.pdfFile = f;
         state.pdfBuf = buf;
         pdfStatus.textContent = 'Loaded ' + f.name + ' (' + K.formatBytes(f.size) + ').';
         pdfRunBtn.disabled = false;
+        K.scrollToSection(pdfStatus);
       });
     }, { paste: false });
 
@@ -9174,6 +9318,7 @@
     function addPhotos(files) {
       var imgs = files.filter(function (f) { return f && /^image\//.test(f.type); }).slice(0, Math.max(0, 9 - items.length));
       if (!imgs.length) return;
+      K.scrollToSection(listEl, { always: true });
       Promise.all(imgs.map(function (f) { return K.loadImageFromFile(f).then(function (o) { return { name: f.name || 'photo.jpg', imgObj: o }; }); })).then(function (loaded) {
         items = items.concat(loaded);
         if (loaded.length >= 2 && items.length === loaded.length) {
@@ -9187,7 +9332,7 @@
           });
         }
         refresh();
-        setTimeout(function () { K.scrollToResult(container.querySelector('#col-canvas')); }, 60);
+        K.scrollToSection(container.querySelector('#col-canvas'));
       }).catch(function (err) { K.showAlert(err.message, 'error'); });
     }
 
@@ -9600,7 +9745,7 @@
         { toolId: 'watermark-tool', label: 'Watermark', getFile: function () { return state.cleanBlob ? { blob: state.cleanBlob, name: state.cleanName } : null; } }
       ]);
 
-      setTimeout(function () { K.scrollToResult(resultEl); }, 60);
+      K.scrollToSection(resultEl);
     }
 
     function encodeClean(shouldScroll) {
@@ -9631,7 +9776,7 @@
           state.verifiedClean = check.detected.length === 0 && check.aiHints.length === 0;
           renderResult();
           if (shouldScroll) {
-            setTimeout(function () { K.scrollToResult(resultEl, { always: true }); }, 60);
+            K.scrollToSection(resultEl, { always: true });
           }
         });
       }).catch(function () {
@@ -9649,6 +9794,9 @@
       else if (origMime === 'image/webp') formatEl.value = 'image/webp';
       else formatEl.value = 'image/png';
       syncQualityVisibility();
+
+      controlsEl.hidden = false;
+      K.scrollToSection(controlsEl, { always: true });
 
       Promise.all([
         file.arrayBuffer(),
