@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig } from 'vite';
 
 const STATIC_ROOT_FILES = [
   'style.css',
@@ -11,9 +11,23 @@ const STATIC_ROOT_FILES = [
   'insta.png',
 ];
 
+function copyFileSafe(srcFile: string, destFile: string): void {
+  if (!fs.existsSync(srcFile)) {
+    return;
+  }
+  fs.mkdirSync(path.dirname(destFile), { recursive: true });
+  fs.copyFileSync(srcFile, destFile);
+}
+
 export default defineConfig(() => {
   return {
     base: './',
+    publicDir: 'public',
+    build: {
+      outDir: 'dist',
+      emptyOutDir: true,
+      sourcemap: false,
+    },
     plugins: [
       {
         name: 'copy-static-kgt-files',
@@ -23,15 +37,18 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
-          if (!fs.existsSync(distDir)) {
-            return;
-          }
+          fs.mkdirSync(distDir, { recursive: true });
+
           for (const file of STATIC_ROOT_FILES) {
             const srcFile = path.resolve(__dirname, file);
             const destFile = path.resolve(distDir, file);
-            if (fs.existsSync(srcFile)) {
-              fs.copyFileSync(srcFile, destFile);
-            }
+            copyFileSafe(srcFile, destFile);
+          }
+
+          // Ensure .nojekyll exists so GitHub Pages never ignores underscore files/assets
+          const noJekyllPath = path.resolve(distDir, '.nojekyll');
+          if (!fs.existsSync(noJekyllPath)) {
+            fs.writeFileSync(noJekyllPath, '');
           }
         },
       },
