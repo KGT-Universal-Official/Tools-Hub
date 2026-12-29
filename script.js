@@ -653,7 +653,8 @@
     collage: '<rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/>',
     camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
     share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
-    arrowright: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>'
+    arrowright: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+    cleanmeta: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/><line x1="3" y1="3" x2="21" y2="21"/>'
   };
 
   function svgIcon(key, size) {
@@ -671,6 +672,7 @@
   };
 
   var TOOLS = [
+    { id: 'ai-metadata-remover', name: 'AI Label & Metadata Remover', cat: 'image', icon: 'cleanmeta', desc: 'Remove AI tags & EXIF metadata from photos.', instructions: 'Upload or paste a photo to strip hidden EXIF, XMP, IPTC, C2PA and AI tags on your device, then download a clean JPG, PNG or WebP.', keywords: 'ai label remover metadata exif xmp iptc c2pa content credentials instagram strip clean remove ai info photo' },
     { id: 'bg-remover', name: 'Remove Photo Background', cat: 'image', icon: 'bgremove', desc: 'Erase photo backgrounds to PNG or a new colour.', instructions: 'Upload or take a photo, let the on-device portrait model remove the background, pick transparent or a solid colour, then download or share. Works best on photos of people.', keywords: 'remove background eraser cutout transparent png portrait selfie mediapipe bg' },
     { id: 'image-compressor', name: 'Image Compressor', cat: 'image', icon: 'compress', desc: 'Shrink JPG, PNG or WebP images to a target KB.', instructions: 'Upload or drop an image, adjust quality or enter a target size in KB, then download or share the smaller file.', keywords: 'compress shrink reduce photo kb size optimize jpg png webp' },
     { id: 'image-resizer', name: 'Image Resizer & Cropper', cat: 'image', icon: 'crop', desc: 'Crop, rotate and resize photos to exact pixels.', instructions: 'Upload a photo, drag the crop box or pick a ratio, set output width and height, and download.', keywords: 'resize crop rotate flip pixels dimensions photo aspect ratio' },
@@ -5042,7 +5044,7 @@
             '<label class="field-label" for="ocr-lang">Language</label>' +
             '<select id="ocr-lang" class="select">' +
               '<option value="eng">English</option>' +
-              '<option value="hin">Hindi (हिन्दी)</option>' +
+              '<option value="hin">Hindi</option>' +
               '<option value="eng+hin">English + Hindi</option>' +
             '</select>' +
           '</div>' +
@@ -5115,7 +5117,7 @@
       } else if ('caches' in window) {
         cacheBtn.disabled = true;
         cacheBtn.textContent = 'Saving offline packs...';
-        caches.open('kgt-studio-tools-v7').then(function (cache) {
+        caches.open('kgt-studio-tools-v8').then(function (cache) {
           return Promise.all(urls.map(function (u) {
             return fetch(u).then(function (res) { if (res.ok) return cache.put(u, res); });
           }));
@@ -9246,6 +9248,461 @@
       items = [];
     });
   };
+
+  /* -----------------------------------------------------------------------
+   * AI Label & Metadata Remover (100% on-device metadata scan + canvas strip)
+   * ----------------------------------------------------------------------- */
+  R['ai-metadata-remover'] = function (container) {
+    var state = {
+      file: null,
+      imgObj: null,
+      origUrl: null,
+      cleanUrl: null,
+      cleanBlob: null,
+      cleanName: '',
+      detected: [],
+      aiHints: [],
+      rawBytesScanned: 0,
+      format: 'image/png',
+      quality: 0.94,
+      verifiedClean: false
+    };
+
+    var AI_MARKERS = [
+      { key: 'trainedalgorithmicmedia', label: 'AI-Generated (IPTC Digital Source Type)' },
+      { key: 'compositewithtrainedalgorithmicmedia', label: 'AI-Edited (IPTC Digital Source Type)' },
+      { key: 'digitalsourcetype', label: 'Digital Source Type' },
+      { key: 'c2pa', label: 'C2PA Content Credentials' },
+      { key: 'contentcredentials', label: 'Content Credentials' },
+      { key: 'jumb', label: 'JUMBF / C2PA Manifest' },
+      { key: 'midjourney', label: 'Midjourney' },
+      { key: 'dall-e', label: 'DALL-E' },
+      { key: 'dalle', label: 'DALL-E' },
+      { key: 'firefly', label: 'Adobe Firefly' },
+      { key: 'stable diffusion', label: 'Stable Diffusion' },
+      { key: 'stablediffusion', label: 'Stable Diffusion' },
+      { key: 'comfyui', label: 'ComfyUI' },
+      { key: 'automatic1111', label: 'Automatic1111' },
+      { key: 'ideogram', label: 'Ideogram' },
+      { key: 'leonardo.ai', label: 'Leonardo AI' },
+      { key: 'imagen', label: 'Imagen' },
+      { key: 'generative fill', label: 'Generative Fill' },
+      { key: 'generative expand', label: 'Generative Expand' },
+      { key: 'openai', label: 'OpenAI' },
+      { key: 'chatgpt', label: 'ChatGPT' },
+      { key: 'adobe', label: 'Adobe Software Tag' },
+      { key: 'photoshop', label: 'Photoshop Tag' },
+      { key: 'lightroom', label: 'Lightroom Tag' },
+      { key: 'ai generated', label: 'AI-Generated Label' },
+      { key: 'ai-generated', label: 'AI-Generated Label' }
+    ];
+
+    function decodeAscii(bytes, start, end) {
+      var s = '';
+      var stop = Math.min(bytes.length, end);
+      for (var i = Math.max(0, start); i < stop; i++) {
+        var b = bytes[i];
+        s += (b >= 32 && b <= 126) ? String.fromCharCode(b) : ' ';
+      }
+      return s;
+    }
+
+    function addUnique(list, val) {
+      if (val && list.indexOf(val) === -1) list.push(val);
+    }
+
+    function checkTextForAiHints(text, aiHints) {
+      if (!text) return;
+      var lower = text.toLowerCase();
+      for (var i = 0; i < AI_MARKERS.length; i++) {
+        if (lower.indexOf(AI_MARKERS[i].key) !== -1) {
+          addUnique(aiHints, AI_MARKERS[i].label);
+        }
+      }
+    }
+
+    function scanImageMetadata(arrayBuf) {
+      var bytes = new Uint8Array(arrayBuf || new ArrayBuffer(0));
+      var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      var detected = [];
+      var aiHints = [];
+
+      // JPEG
+      if (bytes.length >= 4 && bytes[0] === 0xFF && bytes[1] === 0xD8) {
+        var pos = 2;
+        while (pos + 4 <= bytes.length) {
+          if (bytes[pos] !== 0xFF) { pos++; continue; }
+          while (pos < bytes.length && bytes[pos] === 0xFF) pos++;
+          if (pos >= bytes.length) break;
+          var marker = bytes[pos++];
+          if (marker === 0xDA || marker === 0xD9) break;
+          if (marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) continue;
+          if (pos + 2 > bytes.length) break;
+          var segLen = view.getUint16(pos, false);
+          if (segLen < 2) break;
+          var dataStart = pos + 2;
+          var dataEnd = Math.min(bytes.length, pos + segLen);
+          var head = decodeAscii(bytes, dataStart, Math.min(dataEnd, dataStart + 40));
+
+          if (marker === 0xE1) {
+            if (head.indexOf('Exif') === 0) addUnique(detected, 'EXIF');
+            else if (head.indexOf('http://ns.adobe.com/xap') === 0 || head.indexOf('xmp') >= 0) addUnique(detected, 'XMP');
+            else addUnique(detected, 'APP1 Metadata');
+            checkTextForAiHints(decodeAscii(bytes, dataStart, Math.min(dataEnd, dataStart + 65536)), aiHints);
+          } else if (marker === 0xED) {
+            if (head.indexOf('Photoshop') === 0) addUnique(detected, 'IPTC / Photoshop');
+            else addUnique(detected, 'APP13 Metadata');
+            checkTextForAiHints(decodeAscii(bytes, dataStart, Math.min(dataEnd, dataStart + 65536)), aiHints);
+          } else if (marker === 0xEB) {
+            var segText = decodeAscii(bytes, dataStart, Math.min(dataEnd, dataStart + 65536));
+            if (/jumb|c2pa/i.test(segText)) addUnique(detected, 'C2PA / Content Credentials');
+            else addUnique(detected, 'APP11 Metadata');
+            checkTextForAiHints(segText, aiHints);
+          } else if (marker === 0xE2) {
+            if (head.indexOf('ICC_PROFILE') === 0) addUnique(detected, 'ICC Color Profile');
+            else addUnique(detected, 'APP2 Metadata');
+          } else if (marker === 0xFE) {
+            addUnique(detected, 'Comment Metadata');
+            checkTextForAiHints(decodeAscii(bytes, dataStart, Math.min(dataEnd, dataStart + 16384)), aiHints);
+          } else if (marker >= 0xE3 && marker <= 0xEF && marker !== 0xEE) {
+            var otherText = decodeAscii(bytes, dataStart, Math.min(dataEnd, dataStart + 16384));
+            if (/c2pa|jumb|xmp|exif|iptc/i.test(otherText)) addUnique(detected, 'Embedded APP Metadata');
+            checkTextForAiHints(otherText, aiHints);
+          }
+          pos += segLen;
+        }
+      } else if (
+        bytes.length >= 16 &&
+        bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47
+      ) {
+        // PNG
+        var p = 8;
+        while (p + 8 <= bytes.length) {
+          var chunkLen = view.getUint32(p, false);
+          var type = decodeAscii(bytes, p + 4, p + 8);
+          var cStart = p + 8;
+          var cEnd = Math.min(bytes.length, cStart + chunkLen);
+          if (type === 'eXIf') {
+            addUnique(detected, 'EXIF');
+            checkTextForAiHints(decodeAscii(bytes, cStart, Math.min(cEnd, cStart + 32768)), aiHints);
+          } else if (type === 'tEXt' || type === 'iTXt' || type === 'zTXt') {
+            var txt = decodeAscii(bytes, cStart, Math.min(cEnd, cStart + 65536));
+            if (/xml:com\.adobe\.xmp|xmpmeta/i.test(txt)) addUnique(detected, 'XMP');
+            else if (/^(parameters|prompt|workflow|dream|negative prompt)\b/i.test(txt.trim())) addUnique(detected, 'AI Generation Info');
+            else if (/^software\b/i.test(txt.trim())) addUnique(detected, 'Software Tag');
+            else addUnique(detected, 'PNG Text (' + type + ')');
+            checkTextForAiHints(txt, aiHints);
+          } else if (type === 'caBX' || type === 'jUMD' || type === 'jumb') {
+            addUnique(detected, 'C2PA / Content Credentials');
+            checkTextForAiHints(decodeAscii(bytes, cStart, Math.min(cEnd, cStart + 65536)), aiHints);
+          } else if (type === 'iCCP') {
+            addUnique(detected, 'ICC Color Profile');
+          } else if (type === 'tIME') {
+            addUnique(detected, 'Timestamp');
+          } else if (type === 'IEND') {
+            break;
+          }
+          p = cEnd + 4;
+        }
+      } else if (
+        bytes.length >= 16 &&
+        decodeAscii(bytes, 0, 4) === 'RIFF' &&
+        decodeAscii(bytes, 8, 12) === 'WEBP'
+      ) {
+        // WebP
+        var wp = 12;
+        while (wp + 8 <= bytes.length) {
+          var fourCC = decodeAscii(bytes, wp, wp + 4);
+          var wSize = view.getUint32(wp + 4, true);
+          var wStart = wp + 8;
+          var wEnd = Math.min(bytes.length, wStart + wSize);
+          if (fourCC === 'EXIF') {
+            addUnique(detected, 'EXIF');
+            checkTextForAiHints(decodeAscii(bytes, wStart, Math.min(wEnd, wStart + 32768)), aiHints);
+          } else if (fourCC === 'XMP ') {
+            addUnique(detected, 'XMP');
+            checkTextForAiHints(decodeAscii(bytes, wStart, Math.min(wEnd, wStart + 65536)), aiHints);
+          } else if (fourCC === 'ICCP') {
+            addUnique(detected, 'ICC Color Profile');
+          } else if (fourCC === 'C2PA' || fourCC === 'JUMB') {
+            addUnique(detected, 'C2PA / Content Credentials');
+            checkTextForAiHints(decodeAscii(bytes, wStart, Math.min(wEnd, wStart + 65536)), aiHints);
+          }
+          wp = wStart + wSize + (wSize % 2);
+        }
+      } else {
+        // Fallback header scan for AVIF / HEIC / GIF / other formats
+        var sample = decodeAscii(bytes, 0, Math.min(bytes.length, 131072));
+        if (sample.indexOf('Exif') !== -1) addUnique(detected, 'EXIF');
+        if (sample.indexOf('http://ns.adobe.com/xap') !== -1 || sample.indexOf('xmpmeta') !== -1) addUnique(detected, 'XMP');
+        if (/c2pa|jumb/i.test(sample)) addUnique(detected, 'C2PA / Content Credentials');
+        checkTextForAiHints(sample, aiHints);
+      }
+
+      if (aiHints.length > 0 && detected.indexOf('AI / Software Info') === -1) {
+        detected.push('AI / Software Info');
+      }
+
+      return { detected: detected, aiHints: aiHints, bytesScanned: bytes.length };
+    }
+
+    function extFromMime(mime) {
+      if (mime === 'image/jpeg') return 'jpg';
+      if (mime === 'image/webp') return 'webp';
+      return 'png';
+    }
+
+    function buildCleanFilename(origName, mime) {
+      var base = String(origName || 'photo').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+      if (!base) base = 'photo';
+      return base + '-clean.' + extFromMime(mime);
+    }
+
+    container.innerHTML =
+      '<div class="stack">' +
+        '<div class="notice-banner" role="note">' +
+          '<strong>Heads up:</strong> This removes hidden AI labels and metadata (EXIF/XMP/C2PA) that apps like Instagram read. Visible watermarks painted on the image pixels are not altered.' +
+        '</div>' +
+        K.makeDropzoneHtml(
+          'aim-drop',
+          'Drop a photo to strip hidden metadata',
+          'Supports JPG, PNG, WebP, HEIC/AVIF (re-encoded locally on your device)',
+          'image/*',
+          false
+        ) +
+        '<div id="aim-controls" class="panel-card stack" hidden>' +
+          '<div class="form-grid cols-2">' +
+            '<div class="field">' +
+              '<label class="field-label" for="aim-format">Output Format</label>' +
+              '<select id="aim-format" class="select">' +
+                '<option value="image/jpeg">JPG (smaller size, great for social media)</option>' +
+                '<option value="image/png">PNG (lossless, keeps transparency)</option>' +
+                '<option value="image/webp">WebP (modern &amp; compact)</option>' +
+              '</select>' +
+            '</div>' +
+            '<div class="field" id="aim-quality-field">' +
+              '<label class="field-label" for="aim-quality">Quality <span id="aim-quality-val" class="field-hint">94%</span></label>' +
+              '<input type="range" id="aim-quality" class="range" min="50" max="100" value="94" />' +
+            '</div>' +
+          '</div>' +
+          '<div class="btn-row">' +
+            '<button type="button" class="btn btn-primary" id="aim-rebuild-btn">Re-clean Image</button>' +
+            '<button type="button" class="btn btn-secondary" id="aim-reset-local-btn">Choose Another Photo</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="aim-result" class="stack" hidden>' +
+          '<div class="stats-grid cols-3" id="aim-stats"></div>' +
+          '<div class="panel-card stack aim-summary-card">' +
+            '<div class="aim-summary-head">' +
+              '<div>' +
+                '<h3 class="aim-summary-title" id="aim-file-title">Clean image ready</h3>' +
+                '<p class="aim-summary-sub" id="aim-meta-notice"></p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="aim-tag-list" id="aim-tag-list"></div>' +
+            '<div id="aim-ai-hints-wrap" hidden>' +
+              '<p class="aim-hints-label">Detected AI / software markers stripped:</p>' +
+              '<div class="aim-tag-list" id="aim-ai-hints"></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="preview-box">' +
+            '<img id="aim-preview" alt="Clean re-encoded image preview" />' +
+            '<span class="preview-caption" id="aim-caption"></span>' +
+          '</div>' +
+          '<div class="btn-row">' +
+            '<button type="button" class="btn btn-primary" id="aim-dl-btn">Download Clean Image</button>' +
+            '<button type="button" class="btn btn-secondary" id="aim-share-btn">' + K.svgIcon('share', 16) + '<span>Share</span></button>' +
+          '</div>' +
+          '<div id="aim-handoff" hidden></div>' +
+        '</div>' +
+      '</div>';
+
+    var controlsEl = container.querySelector('#aim-controls');
+    var formatEl = container.querySelector('#aim-format');
+    var qualityField = container.querySelector('#aim-quality-field');
+    var qualityEl = container.querySelector('#aim-quality');
+    var qualityValEl = container.querySelector('#aim-quality-val');
+    var rebuildBtn = container.querySelector('#aim-rebuild-btn');
+    var resetLocalBtn = container.querySelector('#aim-reset-local-btn');
+    var resultEl = container.querySelector('#aim-result');
+    var statsEl = container.querySelector('#aim-stats');
+    var fileTitleEl = container.querySelector('#aim-file-title');
+    var metaNoticeEl = container.querySelector('#aim-meta-notice');
+    var tagListEl = container.querySelector('#aim-tag-list');
+    var aiHintsWrap = container.querySelector('#aim-ai-hints-wrap');
+    var aiHintsEl = container.querySelector('#aim-ai-hints');
+    var previewEl = container.querySelector('#aim-preview');
+    var captionEl = container.querySelector('#aim-caption');
+    var dlBtn = container.querySelector('#aim-dl-btn');
+    var shareBtn = container.querySelector('#aim-share-btn');
+    var handoffEl = container.querySelector('#aim-handoff');
+
+    function syncQualityVisibility() {
+      qualityField.hidden = formatEl.value === 'image/png';
+      qualityValEl.textContent = qualityEl.value + '%';
+    }
+
+    function revokeUrls() {
+      if (state.cleanUrl) { URL.revokeObjectURL(state.cleanUrl); state.cleanUrl = null; }
+    }
+
+    function renderResult() {
+      var origSize = state.file ? state.file.size : 0;
+      var newSize = state.cleanBlob ? state.cleanBlob.size : 0;
+      var diff = origSize - newSize;
+      var diffText = diff > 0
+        ? K.formatBytes(diff) + ' smaller'
+        : (diff < 0 ? K.formatBytes(Math.abs(diff)) + ' larger' : 'Same size');
+
+      var tagCount = state.detected.length + state.aiHints.length;
+      var statusVal = state.detected.length > 0
+        ? state.detected.length + ' stripped'
+        : 'Cleaned';
+      var statusSub = state.verifiedClean
+        ? 'Verified clean output'
+        : 'Fresh canvas export';
+
+      statsEl.innerHTML =
+        '<div class="stat-box"><div class="stat-label">Original size</div><div class="stat-value">' + K.formatBytes(origSize) + '</div><div class="stat-sub">' + state.imgObj.width + ' × ' + state.imgObj.height + ' px</div></div>' +
+        '<div class="stat-box is-highlight"><div class="stat-label">New clean size</div><div class="stat-value">' + K.formatBytes(newSize) + '</div><div class="stat-sub">' + K.escapeHtml(diffText) + '</div></div>' +
+        '<div class="stat-box"><div class="stat-label">Hidden metadata</div><div class="stat-value">' + K.escapeHtml(statusVal) + '</div><div class="stat-sub">' + K.escapeHtml(statusSub) + '</div></div>';
+
+      fileTitleEl.textContent = state.file ? state.file.name : 'Clean image ready';
+      if (tagCount > 0) {
+        metaNoticeEl.textContent = 'Found and removed hidden metadata by re-encoding your image freshly on a canvas.';
+        tagListEl.innerHTML = state.detected.map(function (t) {
+          return '<span class="aim-tag aim-tag-removed">Removed: ' + K.escapeHtml(t) + '</span>';
+        }).join('');
+      } else {
+        metaNoticeEl.textContent = 'No standard EXIF, XMP, IPTC, or C2PA tags were detected, and the image was still freshly re-encoded to guarantee clean output.';
+        tagListEl.innerHTML = '<span class="aim-tag aim-tag-clean">Clean canvas export — 0 embedded tags</span>';
+      }
+
+      if (state.aiHints.length > 0) {
+        aiHintsWrap.hidden = false;
+        aiHintsEl.innerHTML = state.aiHints.map(function (h) {
+          return '<span class="aim-tag aim-tag-warn">' + K.escapeHtml(h) + '</span>';
+        }).join('');
+      } else {
+        aiHintsWrap.hidden = true;
+        aiHintsEl.innerHTML = '';
+      }
+
+      previewEl.src = state.cleanUrl;
+      captionEl.textContent = state.cleanName + ' · ' + state.imgObj.width + ' × ' + state.imgObj.height + ' px · ' + K.formatBytes(newSize);
+      controlsEl.hidden = false;
+      resultEl.hidden = false;
+
+      K.renderContinueWith(handoffEl, [
+        { toolId: 'image-compressor', label: 'Compress', getFile: function () { return state.cleanBlob ? { blob: state.cleanBlob, name: state.cleanName } : null; } },
+        { toolId: 'bg-remover', label: 'Remove BG', getFile: function () { return state.cleanBlob ? { blob: state.cleanBlob, name: state.cleanName } : null; } },
+        { toolId: 'photo-name-date', label: 'Name & Date', getFile: function () { return state.cleanBlob ? { blob: state.cleanBlob, name: state.cleanName } : null; } },
+        { toolId: 'watermark-tool', label: 'Watermark', getFile: function () { return state.cleanBlob ? { blob: state.cleanBlob, name: state.cleanName } : null; } }
+      ]);
+
+      setTimeout(function () { K.scrollToResult(resultEl); }, 60);
+    }
+
+    function encodeClean(shouldScroll) {
+      if (!state.imgObj) return;
+      var mime = formatEl.value;
+      var q = Number(qualityEl.value) / 100;
+      var canvas = document.createElement('canvas');
+      canvas.width = state.imgObj.width;
+      canvas.height = state.imgObj.height;
+      var ctx = canvas.getContext('2d');
+      if (mime === 'image/jpeg') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(state.imgObj.img, 0, 0);
+
+      K.canvasToBlob(canvas, mime, mime === 'image/png' ? undefined : q).then(function (blob) {
+        if (!blob) {
+          K.showAlert('Could not create the clean image. Please try another format.', 'error');
+          return;
+        }
+        return blob.arrayBuffer().then(function (outBuf) {
+          var check = scanImageMetadata(outBuf);
+          revokeUrls();
+          state.cleanBlob = blob;
+          state.cleanUrl = URL.createObjectURL(blob);
+          state.cleanName = buildCleanFilename(state.file ? state.file.name : 'photo', mime);
+          state.verifiedClean = check.detected.length === 0 && check.aiHints.length === 0;
+          renderResult();
+          if (shouldScroll) {
+            setTimeout(function () { K.scrollToResult(resultEl, { always: true }); }, 60);
+          }
+        });
+      }).catch(function () {
+        K.showAlert('Something went wrong while cleaning this image.', 'error');
+      });
+    }
+
+    function handleFiles(files) {
+      var file = files && files[0];
+      if (!file) return;
+      K.showAlert('', '');
+
+      var origMime = (file.type || '').toLowerCase();
+      if (origMime === 'image/jpeg' || origMime === 'image/jpg') formatEl.value = 'image/jpeg';
+      else if (origMime === 'image/webp') formatEl.value = 'image/webp';
+      else formatEl.value = 'image/png';
+      syncQualityVisibility();
+
+      Promise.all([
+        file.arrayBuffer(),
+        K.loadImageFromFile(file)
+      ]).then(function (res) {
+        var scan = scanImageMetadata(res[0]);
+        if (state.imgObj && state.imgObj.url) URL.revokeObjectURL(state.imgObj.url);
+        state.file = file;
+        state.imgObj = res[1];
+        state.detected = scan.detected;
+        state.aiHints = scan.aiHints;
+        state.rawBytesScanned = scan.bytesScanned;
+        encodeClean(true);
+        K.showToast(scan.detected.length ? 'Hidden metadata detected and removed' : 'Image freshly re-encoded');
+      }).catch(function (err) {
+        K.showAlert((err && err.message) || 'Could not load that image file. Try a JPG, PNG, or WebP photo.', 'error');
+      });
+    }
+
+    formatEl.addEventListener('change', function () {
+      syncQualityVisibility();
+      if (state.imgObj) encodeClean(false);
+    });
+    qualityEl.addEventListener('input', function () {
+      qualityValEl.textContent = qualityEl.value + '%';
+    });
+    qualityEl.addEventListener('change', function () {
+      if (state.imgObj && formatEl.value !== 'image/png') encodeClean(false);
+    });
+    rebuildBtn.addEventListener('click', function () {
+      if (state.imgObj) encodeClean(true);
+    });
+    resetLocalBtn.addEventListener('click', function () {
+      var inp = container.querySelector('#aim-drop-input');
+      if (inp) inp.click();
+    });
+    dlBtn.addEventListener('click', function () {
+      if (!state.cleanBlob) return;
+      K.downloadBlob(state.cleanBlob, state.cleanName);
+      K.showToast('Downloaded ' + state.cleanName);
+    });
+    shareBtn.addEventListener('click', function () {
+      if (!state.cleanBlob) return;
+      K.shareFile(state.cleanBlob, state.cleanName, 'Clean image — KGT Studio Tools');
+    });
+
+    K.wireDropzone(container.querySelector('#aim-drop-zone'), container.querySelector('#aim-drop-input'), handleFiles);
+    syncQualityVisibility();
+
+    K.setCleanup(function () {
+      revokeUrls();
+      if (state.imgObj && state.imgObj.url) { URL.revokeObjectURL(state.imgObj.url); state.imgObj = null; }
+    });
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* =========================================================================
@@ -9322,10 +9779,12 @@
     'bg-remover': 'Remove BG',
     'doc-scanner': 'Scan PDF',
     'exam-form-kit': 'Exam Kit',
-    'photo-collage': 'Collage'
+    'photo-collage': 'Collage',
+    'ai-metadata-remover': 'Clean Meta'
   };
-  var POPULAR_ORDER = ['bg-remover', 'image-compressor', 'images-to-pdf', 'exam-form-kit'];
+  var POPULAR_ORDER = ['ai-metadata-remover', 'bg-remover', 'image-compressor', 'images-to-pdf', 'exam-form-kit'];
   var POPULAR_SUBS = {
+    'ai-metadata-remover': 'Remove AI tags & EXIF metadata from photos',
     'bg-remover': 'Erase BG to PNG',
     'image-compressor': 'Shrink to target KB',
     'images-to-pdf': 'Combine to one PDF',
@@ -9580,7 +10039,7 @@
     toolView.classList.remove('is-wide');
     homeView.hidden = false;
     K.showToast('');
-    document.title = 'KGT Studio Tools – Everyday tools, one place';
+    document.title = 'KGT Studio Tools — Free Online Tools Hub by KGT Universal';
     renderHomeGrids();
     if (scrollTargetId) {
       var target = document.getElementById(scrollTargetId);

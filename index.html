@@ -3,10 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>KGT Studio Tools – Everyday tools, one place</title>
-    <meta name="description" content="Free, offline-ready everyday tools for images, PDFs, OCR, watermarks, invoices, GST, EMI, CGPA, typing tests and QR codes. Files stay private on your device." />
-    <meta name="keywords" content="KGT Studio, free online tools, image compressor, exam photo resizer, passport photo sheet, merge PDF, split PDF, invoice maker, GST calculator, EMI calculator, SIP calculator, resume maker, QR code generator, QR scanner, password generator, unit converter" />
-    <meta name="author" content="KGT Studio" />
+    <title>KGT Studio Tools — Free Online Tools Hub by KGT Universal</title>
+    <meta name="description" content="Free everyday tools built by Krishna Gopal Tak (KGT Universal). Remove AI metadata, edit images, compress PDFs, make invoices, resumes and QR codes on your device." />
+    <meta name="keywords" content="KGT, KGT Tools, KGT Studio, KGT Studio Tools, KGT Universal, Tools Hub, Krishna Gopal Tak, AI Label Remover, AI Metadata Remover, Remove AI Info, Background Remover, Image Compressor, Watermark Photos &amp; PDFs, Images to PDF, Document Scanner, PDF Compressor, PDF to Images, Bill &amp; Invoice Maker, Customer Credit Ledger, Ledger Maker, Resume Maker, Age Calculator, Typing Speed Test, QR Code Generator, QR Code Scanner, Strong Password Generator, Exam Form Kit, Free Online Tools" />
+    <meta name="author" content="Krishna Gopal Tak - KGT Universal" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://kgt-universal-official.github.io/Tools-Hub/" />
     <meta name="theme-color" content="#2563EB" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -16,15 +18,16 @@
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="KGT Studio Tools" />
-    <meta property="og:title" content="KGT Studio Tools – Everyday tools, one place" />
-    <meta property="og:description" content="Free, fast, offline-ready tools for images, PDFs, invoices, GST, EMI, SIP, resumes, QR codes, and daily study. Every file stays private on your device." />
-    <meta property="og:image" content="./logo.png" />
+    <meta property="og:url" content="https://kgt-universal-official.github.io/Tools-Hub/" />
+    <meta property="og:title" content="KGT Studio Tools — Free Online Tools Hub by KGT Universal" />
+    <meta property="og:description" content="Free, fast, offline-ready tools built by Krishna Gopal Tak (KGT Universal) for images, PDFs, AI metadata removal, invoices, resumes, QR codes and study. Processed privately on your device." />
+    <meta property="og:image" content="https://kgt-universal-official.github.io/Tools-Hub/logo.png" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="KGT Studio Tools – Everyday tools, one place" />
-    <meta name="twitter:description" content="Free, fast, offline-ready tools for students, shopkeepers, job applicants and office workers. Processed privately on your device." />
-    <meta name="twitter:image" content="./logo.png" />
+    <meta name="twitter:title" content="KGT Studio Tools — Free Online Tools Hub by KGT Universal" />
+    <meta name="twitter:description" content="Free, fast, offline-ready tools for removing AI metadata, editing images, PDFs, invoices, resumes and QR codes. 100% on-device privacy." />
+    <meta name="twitter:image" content="https://kgt-universal-official.github.io/Tools-Hub/logo.png" />
 
     <!-- Favicon & App Manifest -->
     <link rel="icon" type="image/png" href="./logo.png" />
@@ -55,21 +58,82 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "KGT Studio Tools",
-        "alternateName": "KGT Studio",
-        "description": "Everyday tools, one place. Free, fast, offline-ready tools for images, PDFs, business, study, and daily utilities.",
-        "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "All",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "INR"
-        },
-        "creator": {
-          "@type": "Organization",
-          "name": "KGT Studio"
-        }
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://kgt-universal-official.github.io/Tools-Hub/#person",
+            "name": "Krishna Gopal Tak",
+            "alternateName": "KGT Universal",
+            "url": "https://kgt-universal-official.github.io/Tools-Hub/",
+            "sameAs": [
+              "https://www.instagram.com/kgt_universal/"
+            ]
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://kgt-universal-official.github.io/Tools-Hub/#organization",
+            "name": "KGT Studio",
+            "alternateName": "KGT Universal",
+            "url": "https://kgt-universal-official.github.io/Tools-Hub/",
+            "logo": "https://kgt-universal-official.github.io/Tools-Hub/logo.png",
+            "founder": {
+              "@id": "https://kgt-universal-official.github.io/Tools-Hub/#person"
+            },
+            "sameAs": [
+              "https://www.instagram.com/kgt_universal/"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://kgt-universal-official.github.io/Tools-Hub/#website",
+            "url": "https://kgt-universal-official.github.io/Tools-Hub/",
+            "name": "KGT Studio Tools",
+            "alternateName": ["KGT Tools", "KGT Universal Tools Hub", "Tools Hub"],
+            "description": "Free online tools hub by Krishna Gopal Tak (KGT Universal) with 38 browser-based utilities that run privately on your device.",
+            "publisher": {
+              "@id": "https://kgt-universal-official.github.io/Tools-Hub/#organization"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "name": "KGT Studio Tools",
+            "url": "https://kgt-universal-official.github.io/Tools-Hub/",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "All",
+            "description": "Free, offline-ready tools for removing AI labels and EXIF metadata, removing photo backgrounds, compressing images and PDFs, scanning documents, invoices, resumes, typing tests, and QR codes.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "INR"
+            },
+            "author": {
+              "@id": "https://kgt-universal-official.github.io/Tools-Hub/#person"
+            },
+            "creator": {
+              "@id": "https://kgt-universal-official.github.io/Tools-Hub/#organization"
+            }
+          },
+          {
+            "@type": "ItemList",
+            "name": "Featured KGT Studio Tools",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "AI Label & Metadata Remover", "url": "https://kgt-universal-official.github.io/Tools-Hub/#ai-metadata-remover" },
+              { "@type": "ListItem", "position": 2, "name": "Remove Photo Background", "url": "https://kgt-universal-official.github.io/Tools-Hub/#bg-remover" },
+              { "@type": "ListItem", "position": 3, "name": "Image Compressor", "url": "https://kgt-universal-official.github.io/Tools-Hub/#image-compressor" },
+              { "@type": "ListItem", "position": 4, "name": "Images to PDF", "url": "https://kgt-universal-official.github.io/Tools-Hub/#images-to-pdf" },
+              { "@type": "ListItem", "position": 5, "name": "Exam Form Kit", "url": "https://kgt-universal-official.github.io/Tools-Hub/#exam-form-kit" },
+              { "@type": "ListItem", "position": 6, "name": "Document Scanner", "url": "https://kgt-universal-official.github.io/Tools-Hub/#doc-scanner" },
+              { "@type": "ListItem", "position": 7, "name": "PDF Compressor", "url": "https://kgt-universal-official.github.io/Tools-Hub/#pdf-compressor" },
+              { "@type": "ListItem", "position": 8, "name": "PDF to Images", "url": "https://kgt-universal-official.github.io/Tools-Hub/#pdf-to-images" },
+              { "@type": "ListItem", "position": 9, "name": "Watermark Photos & PDFs", "url": "https://kgt-universal-official.github.io/Tools-Hub/#watermark-tool" },
+              { "@type": "ListItem", "position": 10, "name": "Bill & Invoice Maker", "url": "https://kgt-universal-official.github.io/Tools-Hub/#invoice-maker" },
+              { "@type": "ListItem", "position": 11, "name": "Customer Credit Ledger", "url": "https://kgt-universal-official.github.io/Tools-Hub/#credit-ledger" },
+              { "@type": "ListItem", "position": 12, "name": "Resume Maker", "url": "https://kgt-universal-official.github.io/Tools-Hub/#resume-maker" },
+              { "@type": "ListItem", "position": 13, "name": "QR Code Generator", "url": "https://kgt-universal-official.github.io/Tools-Hub/#qr-generator" },
+              { "@type": "ListItem", "position": 14, "name": "Typing Speed Test", "url": "https://kgt-universal-official.github.io/Tools-Hub/#typing-test" }
+            ]
+          }
+        ]
       }
     </script>
 
@@ -153,7 +217,7 @@
         <section class="container hero-section">
           <div class="hero-copy">
             <h1 class="hero-title">Everyday tools, one place</h1>
-            <p class="hero-subtitle"><span class="js-tool-count">37</span> fast, private tools that run on your device.</p>
+            <p class="hero-subtitle"><span class="js-tool-count">38</span> fast, private tools that run on your device.</p>
           </div>
 
           <div class="search-wrap" id="search-wrap" role="search">
@@ -184,7 +248,7 @@
           </div>
         </section>
 
-        <!-- Popular Tools (2x2 on phones, 4 across on desktop) -->
+        <!-- Popular Tools (#1 hero tile + 2x2 on phones, 5 across on desktop) -->
         <section class="container shelf-section" id="popular-section">
           <div class="section-head">
             <h2 class="section-title">Popular</h2>
@@ -294,7 +358,7 @@
             </details>
             <details class="panel-card faq-item">
               <summary>Does KGT Studio Tools cost anything?</summary>
-              <p>No. All <span class="js-tool-count">37</span> tools are free with no sign-in required.</p>
+              <p>No. All <span class="js-tool-count">38</span> tools are free with no sign-in required.</p>
             </details>
             <details class="panel-card faq-item">
               <summary>Can I use it offline?</summary>

@@ -1,5 +1,5 @@
 /* KGT Studio Tools Service Worker - Network-first for HTML/CSS/JS with offline fallback */
-const CACHE_NAME = 'kgt-studio-tools-v7';
+const CACHE_NAME = 'kgt-studio-tools-v8';
 
 const LOCAL_ASSETS = [
   './',
