@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>KGT Studio Tools – Everyday tools, one place</title>
+    <meta name="description" content="Free, offline-ready everyday tools for images, PDFs, OCR, watermarks, invoices, GST, EMI, CGPA, typing tests and QR codes. Files stay private on your device." />
+    <meta name="keywords" content="KGT Studio, free online tools, image compressor, exam photo resizer, passport photo sheet, merge PDF, split PDF, invoice maker, GST calculator, EMI calculator, SIP calculator, resume maker, QR code generator, QR scanner, password generator, unit converter" />
+    <meta name="author" content="KGT Studio" />
+    <meta name="theme-color" content="#2563EB" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="KGT Tools" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="KGT Studio Tools" />
+    <meta property="og:title" content="KGT Studio Tools – Everyday tools, one place" />
+    <meta property="og:description" content="Free, fast, offline-ready tools for images, PDFs, invoices, GST, EMI, SIP, resumes, QR codes, and daily study. Every file stays private on your device." />
+    <meta property="og:image" content="./logo.png" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="KGT Studio Tools – Everyday tools, one place" />
+    <meta name="twitter:description" content="Free, fast, offline-ready tools for students, shopkeepers, job applicants and office workers. Processed privately on your device." />
+    <meta name="twitter:image" content="./logo.png" />
+
+    <!-- Favicon & App Manifest -->
+    <link rel="icon" type="image/png" href="./logo.png" />
+    <link rel="apple-touch-icon" href="./logo.png" />
+    <link rel="manifest" href="./manifest.json" />
+
+    <!-- Single Font Family: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <!-- Follow device theme by default and prevent flash -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('kgt-theme');
+          var theme = saved === 'dark' || saved === 'light'
+            ? saved
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#101114' : '#2563EB');
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "KGT Studio Tools",
+        "alternateName": "KGT Studio",
+        "description": "Everyday tools, one place. Free, fast, offline-ready tools for images, PDFs, business, study, and daily utilities.",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "All",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "INR"
+        },
+        "creator": {
+          "@type": "Organization",
+          "name": "KGT Studio"
+        }
+      }
+    </script>
+
+    <link rel="stylesheet" href="./style.css" />
+
+    <!-- Trusted Pinned CDN Libraries (cached offline by sw.js after first visit) -->
+    <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script defer crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+    <script defer crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+    <script defer src="./script.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <!-- Top Navigation Bar -->
+    <header class="site-header" id="site-header">
+      <div class="container header-inner">
+        <a href="#home" class="brand-link" aria-label="KGT Studio Tools Home">
+          <img
+            src="./logo.png"
+            alt="KGT Studio"
+            class="brand-logo"
+            width="32"
+            height="32"
+            onerror="this.style.display='none';this.nextElementSibling.classList.add('is-visible');"
+          />
+          <span class="brand-logo-fallback" aria-hidden="true">KGT</span>
+          <span class="brand-name">KGT Studio Tools</span>
+        </a>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <a href="#home" class="nav-link" data-nav="home">Home</a>
+          <a href="#favourites" class="nav-link" data-nav="favourites">Favourites</a>
+          <a href="#about" class="nav-link" data-nav="about">About</a>
+          <a href="#privacy" class="nav-link" data-nav="privacy">Privacy</a>
+          <a href="#faq" class="nav-link" data-nav="faq">FAQ</a>
+          <a href="#contact" class="nav-link" data-nav="contact">Contact</a>
+        </nav>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            class="btn-install"
+            id="install-btn"
+            aria-label="Install KGT Studio Tools app"
+            hidden
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Install</span>
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="share-site-btn"
+            aria-label="Share KGT Studio Tools"
+            title="Share website"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="theme-toggle-btn"
+            aria-label="Switch color theme"
+            title="Toggle dark or light mode"
+          >
+            <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-content">
+      <!-- HOME VIEW -->
+      <div id="home-view" class="view">
+        <!-- Compact Hero & Search -->
+        <section class="container hero-section">
+          <div class="hero-copy">
+            <h1 class="hero-title">Everyday tools, one place</h1>
+            <p class="hero-subtitle"><span class="js-tool-count">37</span> fast, private tools that run on your device.</p>
+          </div>
+
+          <div class="search-wrap" id="search-wrap" role="search">
+            <label for="tool-search" class="sr-only">Search tools</label>
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input
+              type="search"
+              id="tool-search"
+              class="search-input"
+              placeholder="Search tools..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <kbd class="search-kbd" aria-hidden="true">Ctrl+K</kbd>
+            <button type="button" id="search-clear-btn" class="search-clear" aria-label="Clear search" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <!-- Category Filter Tabs (counts calculated dynamically from tool list) -->
+          <div class="category-bar" role="tablist" aria-label="Filter tools by category" id="category-bar">
+            <button type="button" class="cat-btn is-active" data-category="all" role="tab" aria-selected="true">All</button>
+            <button type="button" class="cat-btn" data-category="image" role="tab" aria-selected="false">Image</button>
+            <button type="button" class="cat-btn" data-category="pdf" role="tab" aria-selected="false">PDF</button>
+            <button type="button" class="cat-btn" data-category="business" role="tab" aria-selected="false">Business</button>
+            <button type="button" class="cat-btn" data-category="study" role="tab" aria-selected="false">Study</button>
+            <button type="button" class="cat-btn" data-category="utilities" role="tab" aria-selected="false">Utilities</button>
+          </div>
+        </section>
+
+        <!-- Popular Tools (2x2 on phones, 4 across on desktop) -->
+        <section class="container shelf-section" id="popular-section">
+          <div class="section-head">
+            <h2 class="section-title">Popular</h2>
+          </div>
+          <div class="popular-grid" id="popular-grid"></div>
+        </section>
+
+        <!-- Recently Used (single sideways row) -->
+        <section class="container shelf-section" id="recent-section" hidden>
+          <div class="section-head">
+            <h2 class="section-title">Recently used</h2>
+            <button type="button" class="link-btn" id="clear-recent-btn">Clear</button>
+          </div>
+          <div class="recent-row" id="recent-grid"></div>
+        </section>
+
+        <!-- Favourites Section (accessed from nav or home when saved) -->
+        <section class="container shelf-section" id="favourites-section" hidden>
+          <div class="section-head">
+            <h2 class="section-title">Favourites</h2>
+            <span class="section-meta" id="favourites-count">0 saved</span>
+          </div>
+          <div class="tools-grid" id="favourites-grid"></div>
+          <div class="empty-state" id="favourites-empty" hidden>
+            <p class="empty-title">No favourites yet</p>
+            <p class="empty-text">Open any tool and tap the star at the top to save it here.</p>
+          </div>
+        </section>
+
+        <!-- Tools Directory (grouped by category on All view; flat when filtering/searching) -->
+        <section class="container shelf-section" id="tools-directory">
+          <div class="section-head dir-head" id="dir-head">
+            <h2 class="section-title" id="directory-heading">All tools</h2>
+            <span class="section-meta" id="directory-count">0 tools</span>
+          </div>
+          <div id="tools-grid"></div>
+          <div class="empty-state" id="search-empty" hidden>
+            <p class="empty-title">No tools found</p>
+            <p class="empty-text">Try searching for photo, pdf, ocr, signature, cgpa, typing, or gst.</p>
+            <button type="button" class="btn btn-secondary" id="reset-filter-btn">Show all tools</button>
+          </div>
+        </section>
+
+        <!-- Privacy Section -->
+        <section class="container info-section" id="privacy">
+          <div class="panel-card privacy-card">
+            <div class="privacy-icon-wrap" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <div class="privacy-copy">
+              <h2 class="info-heading">Your files stay on your device</h2>
+              <p class="info-lead">Every photo, signature, PDF, bill, resume and note is processed directly in your browser. Nothing is uploaded, no sign-in is required, and saved items stay strictly on your device.</p>
+              <div class="privacy-points">
+                <div class="privacy-point">
+                  <strong>No uploads</strong>
+                  <span>Files are handled locally inside browser memory.</span>
+                </div>
+                <div class="privacy-point">
+                  <strong>No accounts</strong>
+                  <span>Open any tool and start immediately.</span>
+                </div>
+                <div class="privacy-point">
+                  <strong>Offline ready</strong>
+                  <span>Tools keep working without internet after your first visit.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- About Section -->
+        <section class="container info-section" id="about">
+          <div class="info-split">
+            <div>
+              <h2 class="info-heading">About KGT Studio Tools</h2>
+              <p class="info-lead">A calm, fast toolbox built by KGT Studio for everyday tasks without ads, clutter or slow uploads.</p>
+              <p class="info-text">Resize exam photos, make GST bills, merge PDFs, check marks or CGPA, practice typing, or extract text from images in one place.</p>
+            </div>
+            <div class="audience-grid">
+              <div class="panel-card audience-card">
+                <h3>Students</h3>
+                <p>Exam photo resizer, CGPA calculator, OCR, typing test, notes and study timer.</p>
+              </div>
+              <div class="panel-card audience-card">
+                <h3>Shopkeepers</h3>
+                <p>Invoice maker, GST calculator, UPI QR generator and discount calculator.</p>
+              </div>
+              <div class="panel-card audience-card">
+                <h3>Job applicants</h3>
+                <p>Resume maker, signature pad, passport photo sheets and image compression.</p>
+              </div>
+              <div class="panel-card audience-card">
+                <h3>Office workers</h3>
+                <p>Merge, split, convert and watermark PDFs, strong passwords and unit converter.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FAQ Section -->
+        <section class="container info-section" id="faq">
+          <h2 class="info-heading">Questions</h2>
+          <div class="faq-list">
+            <details class="panel-card faq-item">
+              <summary>Are my photos and PDFs private?</summary>
+              <p>Yes. Every tool runs locally in your browser on your phone or computer. Files are never uploaded to any server.</p>
+            </details>
+            <details class="panel-card faq-item">
+              <summary>Does KGT Studio Tools cost anything?</summary>
+              <p>No. All <span class="js-tool-count">37</span> tools are free with no sign-in required.</p>
+            </details>
+            <details class="panel-card faq-item">
+              <summary>Can I use it offline?</summary>
+              <p>Yes. Once loaded online, the app files and helper libraries are cached on your device for offline use.</p>
+            </details>
+            <details class="panel-card faq-item">
+              <summary>How do I install it as an app?</summary>
+              <p>On Chrome or Edge, tap <strong>Install</strong> in the header or use the browser menu. On iPhone or iPad Safari, tap <strong>Share</strong> then <strong>Add to Home Screen</strong>.</p>
+            </details>
+            <details class="panel-card faq-item">
+              <summary>Where are favourites and notes saved?</summary>
+              <p>They are saved in your browser's local storage on this device only.</p>
+            </details>
+          </div>
+        </section>
+
+        <!-- Contact Section -->
+        <section class="container info-section" id="contact">
+          <div class="panel-card contact-card">
+            <div class="contact-copy">
+              <h2 class="info-heading">Contact KGT Studio</h2>
+              <p class="info-lead">Questions, bug reports or ideas for a new tool? Reach out anytime.</p>
+            </div>
+            <div class="contact-actions">
+              <a href="mailto:onlinenoob100@gmail.com?subject=KGT%20Studio%20Tools%20Feedback" class="btn btn-primary js-email-link" id="contact-email-btn">Email us</a>
+              <a href="https://www.instagram.com/kgt_universal/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-insta" aria-label="Follow KGT Studio on Instagram @kgt_universal">
+                <img src="./insta.png" alt="Instagram" class="insta-icon" width="20" height="20" />
+                <span>@kgt_universal</span>
+              </a>
+            </div>
+            <div class="contact-meta">
+              <span class="contact-email-text">onlinenoob100@gmail.com</span>
+              <button type="button" class="link-btn" id="contact-copy-email-btn">Copy email</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TOOL WORKSPACE VIEW -->
+      <section id="tool-view" class="view container tool-view" hidden aria-live="polite">
+        <div class="tool-topbar">
+          <button type="button" class="btn btn-secondary btn-sm" id="tool-back-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span>Back</span>
+          </button>
+          <div class="tool-topbar-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="tool-fav-btn" aria-pressed="false" aria-label="Toggle favourite">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <span id="tool-fav-label">Favourite</span>
+            </button>
+            <button type="button" class="icon-btn" id="tool-share-btn" aria-label="Share tool" title="Share tool">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            </button>
+            <button type="button" class="icon-btn" id="tool-reset-btn" aria-label="Reset tool" title="Reset tool">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <header class="tool-header">
+          <div class="tool-title-row">
+            <div class="tool-header-icon" id="tool-header-icon" aria-hidden="true"></div>
+            <div>
+              <p class="tool-category-label" id="tool-category-label"></p>
+              <h1 class="tool-title" id="tool-title"></h1>
+            </div>
+          </div>
+          <p class="tool-instructions" id="tool-instructions"></p>
+        </header>
+
+        <div class="tool-alert" id="tool-alert" role="alert" hidden></div>
+
+        <div class="tool-workspace" id="tool-workspace"></div>
+
+        <p class="tool-privacy-footnote">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Processed on your device. Nothing is uploaded.
+        </p>
+
+        <section class="related-section" id="related-section" hidden>
+          <div class="section-head">
+            <h2 class="section-title">Related tools</h2>
+          </div>
+          <div class="tools-grid" id="related-grid"></div>
+        </section>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <img
+            src="./logo.png"
+            alt="KGT Studio"
+            class="footer-logo"
+            width="32"
+            height="32"
+            onerror="this.style.display='none';this.nextElementSibling.classList.add('is-visible');"
+          />
+          <span class="brand-logo-fallback" aria-hidden="true">KGT</span>
+          <div>
+            <p class="footer-title">KGT Studio Tools</p>
+            <p class="footer-tagline">Everyday tools, one place.</p>
+          </div>
+        </div>
+        <div class="footer-links">
+          <a href="#home">Home</a>
+          <a href="#about">About</a>
+          <a href="#privacy">Privacy</a>
+          <a href="#faq">FAQ</a>
+          <a href="#contact">Contact</a>
+          <a href="https://www.instagram.com/kgt_universal/" target="_blank" rel="noopener noreferrer" class="footer-insta-link" aria-label="Follow KGT Studio on Instagram @kgt_universal">
+            <img src="./insta.png" alt="Instagram" class="insta-icon" width="18" height="18" />
+            <span>@kgt_universal</span>
+          </a>
+        </div>
+      </div>
+      <div class="container footer-bottom">
+        <p>Made by KGT Studio</p>
+      </div>
+    </footer>
+
+    <!-- Mobile Bottom Navigation: Home, Search, Favourites, Contact -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+      <a href="#home" class="mobile-nav-item is-active" data-mnav="home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>Home</span>
+      </a>
+      <button type="button" class="mobile-nav-item" id="mobile-search-nav">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>Search</span>
+      </button>
+      <a href="#favourites" class="mobile-nav-item" data-mnav="favourites">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span>Favourites</span>
+      </a>
+      <a href="#contact" class="mobile-nav-item" data-mnav="contact">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        <span>Contact</span>
+      </a>
+    </nav>
+
+    <!-- iOS Install Guide Dialog -->
+    <dialog class="modal-dialog" id="ios-install-dialog" aria-labelledby="ios-dialog-title">
+      <div class="modal-card">
+        <h2 id="ios-dialog-title">Install KGT Studio Tools</h2>
+        <p>To add this toolbox to your iPhone or iPad home screen:</p>
+        <ol class="ios-steps">
+          <li>Tap the <strong>Share</strong> button in Safari's toolbar.</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+          <li>Tap <strong>Add</strong> in the top corner.</li>
+        </ol>
+        <button type="button" class="btn btn-primary btn-block" id="ios-dialog-close">Got it</button>
+      </div>
+    </dialog>
+
+    <!-- Toast notification -->
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Offline indicator -->
+    <div class="offline-banner" id="offline-banner" role="status" hidden>
+      Offline mode &mdash; Running from device cache.
+    </div>
+  </body>
+</html>

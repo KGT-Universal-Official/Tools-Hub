@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "KGT Studio Tools",
+  "short_name": "KGT Tools",
+  "description": "Everyday tools, one place. Free, fast, offline-ready tools for images, PDFs, business, study, and daily use.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#060a13",
+  "theme_color": "#0284c7",
+  "categories": ["utilities", "productivity", "business", "education"],
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
