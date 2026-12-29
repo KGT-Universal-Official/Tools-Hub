@@ -36,21 +36,19 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
+          const rootDir = import.meta.dirname;
+          const distDir = path.resolve(rootDir, 'dist');
           fs.mkdirSync(distDir, { recursive: true });
 
           for (const file of STATIC_ROOT_FILES) {
-            const srcFile = path.resolve(__dirname, file);
+            const srcFile = path.resolve(rootDir, file);
             const destFile = path.resolve(distDir, file);
             copyFileSafe(srcFile, destFile);
           }
 
           // Ensure .nojekyll exists so GitHub Pages never ignores underscore files/assets
-          const noJekyllPath = path.resolve(distDir, '.nojekyll');
-          if (!fs.existsSync(noJekyllPath)) {
-            fs.writeFileSync(noJekyllPath, '');
-          }
           fs.writeFileSync(path.resolve(distDir, '.nojekyll'), '');
+
           const distIndex = path.resolve(distDir, 'index.html');
           if (fs.existsSync(distIndex)) {
             const html = fs.readFileSync(distIndex, 'utf8');

@@ -7641,6 +7641,30 @@
     }
   }
 
+  var tfliteFilterDepth = 0;
+  var origConsoleError = null;
+  function enterTfliteInfoFilter() {
+    if (tfliteFilterDepth === 0 && typeof console !== 'undefined' && typeof console.error === 'function') {
+      origConsoleError = console.error;
+      console.error = function () {
+        var first = arguments.length ? String(arguments[0]) : '';
+        if (/^INFO:\s*Created TensorFlow Lite XNNPACK delegate/i.test(first)) {
+          if (typeof console.info === 'function') console.info.apply(console, arguments);
+          return;
+        }
+        return origConsoleError.apply(console, arguments);
+      };
+    }
+    tfliteFilterDepth++;
+  }
+  function exitTfliteInfoFilter() {
+    tfliteFilterDepth = Math.max(0, tfliteFilterDepth - 1);
+    if (tfliteFilterDepth === 0 && origConsoleError) {
+      console.error = origConsoleError;
+      origConsoleError = null;
+    }
+  }
+
   function loadBgSegmenter(onStatus) {
     if (mpSegmenterPromise) return mpSegmenterPromise;
     mpSegmenterPromise = (async function () {
@@ -7648,15 +7672,20 @@
       var loadEsm = new Function('u', 'return import(u)');
       var mp = await loadEsm(MP_VISION_URL);
       var vision = await mp.FilesetResolver.forVisionTasks(MP_WASM_DIR);
-      var segmenter = await mp.ImageSegmenter.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: MP_MODEL_URL,
-          delegate: 'CPU'
-        },
-        runningMode: 'IMAGE',
-        outputCategoryMask: false,
-        outputConfidenceMasks: true
-      });
+      enterTfliteInfoFilter();
+      try {
+        var segmenter = await mp.ImageSegmenter.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: MP_MODEL_URL,
+            delegate: 'CPU'
+          },
+          runningMode: 'IMAGE',
+          outputCategoryMask: false,
+          outputConfidenceMasks: true
+        });
+      } finally {
+        exitTfliteInfoFilter();
+      }
       requestCacheBgModel();
       return segmenter;
     })().catch(function (err) {
@@ -7843,10 +7872,17 @@
         statusText.textContent = msg;
       }).then(function (segmenter) {
         statusText.textContent = 'Removing background on your device...';
-        return new Promise(function (resolve) {
+        return new Promise(function (resolve, reject) {
           setTimeout(function () {
-            var res = segmenter.segment(state.imgObj.img);
-            resolve(res);
+            enterTfliteInfoFilter();
+            try {
+              var res = segmenter.segment(state.imgObj.img);
+              resolve(res);
+            } catch (err) {
+              reject(err);
+            } finally {
+              exitTfliteInfoFilter();
+            }
           }, 20);
         });
       }).then(function (res) {
